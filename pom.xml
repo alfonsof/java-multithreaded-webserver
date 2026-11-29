@@ -16,6 +16,7 @@
       <maven.compiler.target>${jdk.version}</maven.compiler.target>
       <log4j.version>2.26.1</log4j.version>
       <junit.version>5.14.1</junit.version>
+      <mockito.version>5.14.2</mockito.version>
       <httpcomponents.version>5.6.5</httpcomponents.version>
     </properties>
   
@@ -34,6 +35,18 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <version>${mockito.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <version>${mockito.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
