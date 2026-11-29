@@ -76,6 +76,12 @@ The document root includes test files such as `index.html`, `images.html` (with 
 
 ## Testing
 
+You can run only the unit tests (excluding the integration tests) using:
+
+```bash
+mvn test -Dtest=!*IT
+```
+
 You can run the integration tests using the `WebServerIT` class (make sure the Web Server is already running before executing the tests):
 
   ```bash
