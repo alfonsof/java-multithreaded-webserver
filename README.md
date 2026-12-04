@@ -5,7 +5,7 @@ A lightweight, multithreaded HTTP web server built from scratch in Java, featuri
 
 * **Custom Thread-Pooling Architecture:** Utilizes an `ExecutorService` fixed thread pool (`ThreadPooledWebServer` & `HttpWorker`) to manage concurrent client connections efficiently.
 * **Socket & I/O Management:** Handles TCP client sockets with configurable read timeouts (`SocketTimeoutException` protection) for request lines and headers.
-* **Static File & Directory Serving:** Automatically resolves request URIs against a configured document root (`wwwdocs/`), supporting MIME-type mapping (HTML, CSS, JS, images, PDF) and optional HTML directory listings.
+* **Static File & Directory Serving:** Automatically resolves request URIs against a configured document root (`www/`), supporting MIME-type mapping (HTML, CSS, JS, images, PDF) and optional HTML directory listings.
 * **Robust Error Handling & Logging:** Generates standard HTTP status responses (`200 OK`, `400 Bad Request`, `404 Not Found`, `408 Request Timeout`, `500 Server Error`, `501 Not Implemented`) integrated with **Log4j2**.
 * **Externalized Configuration:** Easily configurable via `webserver.properties` loaded from the classpath.
 
@@ -19,7 +19,7 @@ A lightweight, multithreaded HTTP web server built from scratch in Java, featuri
 
 * If no `webserver.properties` file is found, the server uses these default values:
   * `ServerPort=9090`
-  * `DocumentRoot=wwwdocs/`
+  * `DocumentRoot=www/`
   * `DirectoryListing=y`
   * `ThreadsNumber=10`
 
@@ -56,7 +56,7 @@ Create `webserver.jar` with all dependencies using **Maven:**
   ```
 Access the server at `http://localhost:9090` or `http://localhost:9090/index.html`.
 
-### 3. Sample Files in `wwwdocs/`
+### 3. Sample Files in `www/`
 The document root includes test files such as `index.html`, `images.html` (with associated `.gif` images), subdirectories (`dir/dir.html`), and various sample formats (`.gif`, `.jpg`, `.png`, `.doc`, `.docx`, `.pdf`, `.xls`, `.xlsx`).
 
   | File		    | Comment                                   |

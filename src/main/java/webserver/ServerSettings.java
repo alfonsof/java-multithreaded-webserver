@@ -18,7 +18,7 @@ public class ServerSettings {
     public static final int SERVER_PORT_DEFAULT = 9090;
 
     /** Document root directory by default. */
-    public static final String DOCUMENT_ROOT_DEFAULT = "wwwdocs/";
+    public static final String DOCUMENT_ROOT_DEFAULT = "www/";
     
     /** Directory listing allowed by default. */
     public static final boolean DIRECTORY_LISTING = true;
