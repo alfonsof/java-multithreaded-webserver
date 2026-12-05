@@ -95,7 +95,8 @@ public class Request {
      * applying the configured header read timeout.
      *
      * @param reader the buffered reader to read header lines from
-     * @return a map containing the parsed header names and lowercase values
+     * @return a map containing the parsed header names and lowercase values, or an empty map if
+     *         the client closes the connection before the blank line that ends the headers
      * @throws IOException if an input or output exception occurs
      */
     private Map<String, String> readRequestHeaders(BufferedReader reader) throws IOException {
@@ -106,6 +107,10 @@ public class Request {
         do {
             String headerLine = reader.readLine();
             logger.trace("Request Header line: " + headerLine);
+            if (headerLine == null) {  // The client closed the connection in the middle of the headers
+                logger.info("Connection closed by the client while reading headers");
+                return new LinkedHashMap<>();  // Incomplete request: readRequest() rejects it
+            }
             length = headerLine.length();
             logger.trace("Header line Lenght: " + length);
             if (length > 0) {
