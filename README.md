@@ -1,42 +1,34 @@
 # Java Multithreaded Webserver
-A lightweight, multithreaded HTTP web server built from scratch in Java, featuring a custom fixed thread-pool architecture, robust concurrency handling, and static file/directory serving capabilities.
+
+A lightweight, multithreaded HTTP web server built from scratch in Java, featuring a custom fixed thread-pool architecture, configurable socket timeouts, HTTP status/error handling, and static file or directory serving.
 
 ## Key Features
 
-* **Custom Thread-Pooling Architecture:** Utilizes an `ExecutorService` fixed thread pool (`ThreadPooledWebServer` & `HttpWorker`) to manage concurrent client connections efficiently.
-* **Socket & I/O Management:** Handles TCP client sockets with configurable read timeouts (`SocketTimeoutException` protection) for request lines and headers.
-* **Static File & Directory Serving:** Automatically resolves request URIs against a configured document root (`www/`), supporting MIME-type mapping (HTML, CSS, JS, images, PDF) and optional HTML directory listings.
-* **Robust Error Handling & Logging:** Generates standard HTTP status responses (`200 OK`, `400 Bad Request`, `404 Not Found`, `408 Request Timeout`, `500 Server Error`, `501 Not Implemented`) integrated with **Log4j2**.
-* **Externalized Configuration:** Easily configurable via `webserver.properties` loaded from the classpath.
+* **Custom Thread-Pooling Architecture:** Manages concurrent client connections via a fixed thread pool (`ThreadPooledWebServer` and `HttpWorker`)
+* **Socket & I/O Management:** Configures read timeouts on client sockets for request lines and headers to protect against stalled connections.
+* **Static File & Directory Serving:** Resolves request URIs against a configurable document root (`www/`), maps common MIME types (HTML, CSS, JS, images, PDF), serves `index.html` when present, generates HTML directory listings when enabled, and redirects directory requests missing a trailing `/` with `301 Moved Permanently`.
+* **Robust Error Handling & Logging:** Produces standard HTTP responses (`200 OK`, `301 Moved Permanently`, `400 Bad Request`, `404 Not Found`, `408 Request Timeout`, `500 Server Error`, `501 Not Implemented`) integrated with **Log4j2**.
+* **Externalized Configuration:** Reads runtime settings from `webserver.properties` on the classpath with sensible defaults.
 
 ## Configuration
 
-* The server is configured via the `webserver.properties` file. You can customize the following properties:
-  * `ServerPort`: Server port.
-  * `DocumentRoot`: Directory where files are served from.
-  * `DirectoryListing`: Disables directory listing when the URI does not point to a specific file (`y` by default; set to `n` to disable).
-  * `ThreadsNumber`: Number of threads running in the webserver thread-pool.
+Customize the server via `webserver.properties`:
 
-* If no `webserver.properties` file is found, the server uses these default values:
-  * `ServerPort=9090`
-  * `DocumentRoot=www/`
-  * `DirectoryListing=y`
-  * `ThreadsNumber=10`
+* `ServerPort`: Port the server listens on (default: `9090`).
+* `DocumentRoot`: Root directory from which static files are served (default: `www/`).
+* `DirectoryListing`: Enables or disables HTML directory listings when a directory has no `index.html` (`y` or `n`; default: `y`).
+* `ThreadsNumber`: Number of worker threads in the thread pool (default: `10`).
 
 ## Requirements
 
-The code was written for:
- 
-  *  Java
-  *  Apache Maven 3
+* **Java** (JDK)
+* **Apache Maven 3**
 
 ## Libraries
 
-The Web Server uses the following libraries:
-
-- **Apache Log4j 2:** Used for logging. Writes informative, warning, and error messages to the console and to a rolling file in the `logs/` directory (configured via `log4j2.xml`).
-- **JUnit 5:** Used for unit and integration testing via the `WebServerIT` class.
-- **Apache HttpComponents 5:** Used by `WebServerIT` to send HTTP commands to the Web Server during integration tests.
+* **Apache Log4j 2:** Console and rolling file logging in `logs/` (configured via `log4j2.xml`).
+* **JUnit 5:** Unit and integration test suite (`WebServerIT`).
+* **Apache HttpComponents 5:** HTTP client used in integration tests (`WebServerIT`).
 
 ## Build & Run
 
@@ -57,32 +49,32 @@ Create `webserver.jar` with all dependencies using **Maven:**
 Access the server at `http://localhost:9090` or `http://localhost:9090/index.html`.
 
 ### 3. Sample Files in `www/`
-The document root includes test files such as `index.html`, `images.html` (with associated `.gif` images), subdirectories (`dir/dir.html`), and various sample formats (`.gif`, `.jpg`, `.png`, `.doc`, `.docx`, `.pdf`, `.xls`, `.xlsx`).
+The document root includes test files such as `index.html`, `images.html` (with associated `.gif` images), subdirectories (`dir/dir.html`), and various sample formats under `www/test-files/` (`.gif`, `.jpg`, `.png`, `.doc`, `.docx`, `.pdf`, `.xls`, `.xlsx`).
 
   | File		    | Comment                                   |
   | --------------- | ----------------------------------------- |
-  | index.html		| Simple html page                          |
-  | images.html		| Html page containing 49 images            |
-  | img/*.gif		| Images for images.html page               |
-  | dir/dir.html	| Directory containing a simple html page   |
-  | imggiftest.gif	| Simple image in GIF format                |
-  | imgjpgtest.jpg	| Simple image in JPG format                |
-  | imgpngtest.png	| Simple image in PNG format                |
-  | wordtest.doc	| Simple word 97-2004 document              |
-  | wordtest.docx	| Simple word document                      |
-  | pdftest.pdf		| Simple pdf document                       |
-  | exceltest.xls	| Simple excel 97-2004 spreadsheet          |
-  | exceltest.xlsx	| Simple excel spreadsheet                  |
+  | index.html		| Sample HTML page                          |
+  | images.html	| HTML page referencing multiple images            |
+  | img/*.gif		| GIF images used by images.html               |
+  | dir/dir.html	| HTML page inside a subdirectory   |
+  | test-files/imggiftest.gif	| Sample GIF image                |
+  | test-files/imgjpgtest.jpg	| Sample JPG image                |
+  | test-files/imgpngtest.png	| Sample PNG image                |
+  | test-files/pdftest.pdf		| Sample PDF document                       |  
+  | test-files/wordtest.doc	| Sample Word 97-2004 document              |
+  | test-files/wordtest.docx	| Sample Word document                      |
+  | test-files/exceltest.xls	| Sample Excel 97-2004 spreadsheet          |
+  | test-files/exceltest.xlsx	| Sample Excel spreadsheet                  |
 
 ## Testing
 
-You can run only the unit tests (excluding the integration tests) using:
+Run unit tests only:
 
 ```bash
 mvn test -Dtest=!*IT
 ```
 
-You can run the integration tests using the `WebServerIT` class (make sure the Web Server is already running before executing the tests):
+Run integration tests (WebServerIT) with the server running:
 
   ```bash
   mvn test -Dtest=WebServerIT
@@ -90,7 +82,7 @@ You can run the integration tests using the `WebServerIT` class (make sure the W
 
 ## Code Quality (SonarQube)
 
-This project includes a `sonar-project.properties` configuration file to run static code analysis using **SonarQube** and **SonarScanner CLI**.
+The repository includes sonar-project.properties for static analysis with **SonarQube** and **SonarScanner CLI**.
 
 ### 1. Configuration (`sonar-project.properties`)
 
