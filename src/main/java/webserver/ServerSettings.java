@@ -24,7 +24,7 @@ public class ServerSettings {
     public static final boolean DIRECTORY_LISTING = true;
     
     /** Threads number by default. */
-    public static final int N_THREADS_DEFAULT = 10;
+    public static final int N_THREADS_DEFAULT = 32;
     
     /** Max buffer size for a file by default. */
     public static final int FILE_BUFFER_SIZE = 65536;
