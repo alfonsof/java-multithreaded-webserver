@@ -17,7 +17,7 @@ Customize the server via `webserver.properties`:
 * `ServerPort`: Port the server listens on (default: `9090`).
 * `DocumentRoot`: Root directory from which static files are served (default: `www/`).
 * `DirectoryListing`: Enables or disables HTML directory listings when a directory has no `index.html` (`y` or `n`; default: `y`).
-* `ThreadsNumber`: Number of worker threads in the thread pool (default: `10`).
+* `ThreadsNumber`: Number of worker threads in the thread pool (default: `32`).
 
 ## Requirements
 
