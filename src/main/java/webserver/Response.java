@@ -27,6 +27,7 @@ public class Response {
     private static final int REQUEST_LINE_ACCEPTED_MATCH_GROUP_REQUEST_URI = 2;
     private static final int REQUEST_LINE_ACCEPTED_MATCH_GROUP_HTTP_VERSION = 3;
     private static final String CRLF = "\r\n";
+    private static final String INDEX_FILE = "index.html";
     private static final String CONTENT_TYPE_TEXT = "Content-Type";
     private static final String CONNECTION_TEXT = "Connection";
     private static final String CONTENT_LENGTH_TEXT = "Content-Length";
@@ -70,8 +71,10 @@ public class Response {
     }
 
     /**
-     * Processes the HTTP request, determines whether to serve a file, directory listing,
-     * or handle validation errors/unsupported versions, and writes the response.
+     * Processes the HTTP request, determines whether to serve a file, the index file of a
+     * directory ({@code index.html}), a directory listing (only when the directory has no
+     * index file and directory listing is allowed), or handle validation errors/unsupported
+     * versions, and writes the response.
      *
      * @throws IOException if an input or output exception occurs during response generation
      */
@@ -97,8 +100,16 @@ public class Response {
                 return;
             }
                     
-            if (serverSettings.getDirectoryListing() && f.isDirectory()) {  // Serve directory listing
-                writeDirectoryListingResponse(writer, httpVersion, f);
+            if (f.isDirectory()) {
+                final File indexFile = new File(f, INDEX_FILE);
+
+                if (fileExists(indexFile)) {  // Serve the directory index file
+                    writeFileOKReponse(writer, httpVersion, method, output, indexFile);
+                } else if (serverSettings.getDirectoryListing()) {  // No index file: serve directory listing
+                    writeDirectoryListingResponse(writer, httpVersion, f);
+                } else {  // No index file and directory listing not allowed
+                    writeFileKOReponse(writer, httpVersion, request);
+                }
             } else if (fileExists(f)) {  // Serve file
                 writeFileOKReponse(writer, httpVersion, method, output, f);
             } else {  // File not exist
