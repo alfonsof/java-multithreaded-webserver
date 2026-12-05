@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Writer;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -100,9 +102,14 @@ public class Response {
                 return;
             }
                     
+            if (isHiddenPath(f)) {  // Hidden file or directory, or inside a hidden directory
+                writeFileKOReponse(writer, httpVersion, request);
+                return;
+            }
+
             if (f.isDirectory()) {
                 if (!requestUri.endsWith("/")) {
-                    writeMovedPermanentlyResponse(writer, httpVersion, requestUri + "/", request);
+                    writeMovedPermanentlyResponse(writer, httpVersion, directoryRedirectLocation(requestUri), request);
                     return;
                 }
                 final File indexFile = new File(f, INDEX_FILE);
@@ -412,6 +419,65 @@ public class Response {
     }
 
     /**
+     * Builds the Location of the redirect that adds the trailing slash to a directory URL.
+     * Leading slashes (and backslashes, which browsers treat as slashes) are collapsed into a
+     * single {@code '/'}, so the Location can never become a protocol-relative URL such as
+     * {@code //host/}, which a browser would follow to another server.
+     *
+     * @param requestUri the requested URI path
+     * @return the location, starting with a single {@code '/'} and ending with {@code '/'}
+     */
+    private String directoryRedirectLocation(String requestUri) {
+        String path = requestUri;
+
+        while (path.startsWith("/") || path.startsWith("\\")) {
+            path = path.substring(1);
+        }
+        return "/" + path + "/";
+    }
+
+    /**
+     * Checks whether a single file or directory is hidden: its name starts with a dot, or the
+     * operating system flags it as hidden. Both tests are needed because on Windows
+     * {@link File#isHidden()} only looks at the hidden attribute and ignores dot names.
+     *
+     * @param entry the file or directory to check
+     * @return {@code true} if it is hidden; {@code false} otherwise
+     */
+    private boolean isHiddenEntry(File entry) {
+        return entry.getName().startsWith(".") || entry.isHidden();
+    }
+
+    /**
+     * Checks whether a path is hidden or lies inside a hidden directory. Only the part below the
+     * document root is checked, so a document root that itself lives in a hidden directory still works.
+     *
+     * @param f the file or directory to check
+     * @return {@code true} if it, or any directory above it inside the document root, is hidden;
+     *         also {@code true} if the path is not valid or is outside the document root
+     */
+    private boolean isHiddenPath(File f) {
+        try {
+            final Path root = new File(serverSettings.getDocumentRoot()).toPath().toAbsolutePath().normalize();
+            final Path path = f.toPath().toAbsolutePath().normalize();
+            if (!path.startsWith(root)) {
+                return true;  // Outside the document root: never served
+            }
+            Path current = root;
+            for (Path part : root.relativize(path)) {
+                current = current.resolve(part);
+                if (!part.toString().isEmpty() && isHiddenEntry(current.toFile())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (InvalidPathException e) {
+            logger.trace("Invalid path: " + f, e);
+            return true;  // A name the file system cannot represent can not be served either
+        }
+    }
+
+    /**
      * Determines the MIME type of a file based on its file extension.
      *
      * @param f the file object
@@ -474,7 +540,7 @@ public class Response {
         if (entries != null) {
             java.util.Arrays.sort(entries, java.util.Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
             for (File entry : entries) {
-                if (entry.isHidden()) {
+                if (isHiddenEntry(entry)) {
                     continue;
                 }
                 String name = entry.getName();
