@@ -46,7 +46,7 @@ Create `webserver.jar` with all dependencies using **Maven:**
   ```bash
   java -Dlog4j.configurationFile=resources/log4j2.xml -jar webserver.jar
   ```
-Access the server at `http://localhost:9090` or `http://localhost:9090/index.html`.
+Once started, open `http://localhost:9090` in your browser.
 
 ### 3. Sample Files in `www/`
 The document root includes test files such as `index.html`, `images.html` (with associated `.gif` images), subdirectories (`dir/dir.html`), and various sample formats under `www/test-files/` (`.gif`, `.jpg`, `.png`, `.doc`, `.docx`, `.pdf`, `.xls`, `.xlsx`).
@@ -74,7 +74,7 @@ Run unit tests only:
 mvn test -Dtest=!*IT
 ```
 
-Run integration tests (WebServerIT) with the server running:
+Run integration tests (`WebServerIT`) with the server running:
 
   ```bash
   mvn test -Dtest=WebServerIT
@@ -135,5 +135,3 @@ Open `target/doxygen/html/index.html` in your browser.
 ## License
 
 This code is released under the MIT License. See LICENSE file.
-
-sonar-scanner.bat "-Dsonar.host.url=http://localhost:9000" "-Dsonar.token=TU_TOKEN_AQUI"
