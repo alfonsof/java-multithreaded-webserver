@@ -86,7 +86,7 @@ class ResponseTest {
         Path subDir = Files.createDirectory(tempDocRoot.resolve("docs"));
         Files.createDirectory(subDir.resolve("nestedFolder"));
         Files.writeString(subDir.resolve("guide.pdf"), "PDF content", StandardCharsets.UTF_8);
-        when(request.getRequestLine()).thenReturn("GET /docs HTTP/1.1");
+        when(request.getRequestLine()).thenReturn("GET /docs/ HTTP/1.1");
 
         response.writeResponse();
 
@@ -102,7 +102,7 @@ class ResponseTest {
     void writeResponse_DirectoryListingDisabled_Writes404NotFound() throws IOException {
         when(serverSettings.getDirectoryListing()).thenReturn(false);
         Files.createDirectory(tempDocRoot.resolve("privateDir"));
-        when(request.getRequestLine()).thenReturn("GET /privateDir HTTP/1.1");
+        when(request.getRequestLine()).thenReturn("GET /privateDir/ HTTP/1.1");
 
         response.writeResponse();
 
@@ -190,6 +190,7 @@ class ResponseTest {
         assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_BAD_REQUEST + "</h1>"));
     }
 
+    @Test
     void writeRequestTimeoutResponse_Writes408RequestTimeout() throws IOException {
         response.writeRequestTimeoutResponse(writer);
 
@@ -213,5 +214,21 @@ class ResponseTest {
         assertTrue(output.contains("Content-Length: "));
         assertTrue(output.contains("\r\n\r\n<html>"));
         assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_SERVER_ERROR + "</h1>"));
+    }
+
+    @Test
+    void writeResponse_DirectoryWithoutTrailingSlash_Writes301MovedPermanentlyWithLocation() throws IOException {
+        Files.createDirectory(tempDocRoot.resolve("test-files"));
+        when(request.getRequestLine()).thenReturn("GET /test-files HTTP/1.1");
+
+        response.writeResponse();
+
+        String output = writer.toString();
+        assertTrue(output.startsWith("HTTP/1.1 301 Moved Permanently\r\n"));
+        assertTrue(output.contains("Location: /test-files/\r\n"));
+        assertTrue(output.contains("Connection: close\r\n"));
+        assertTrue(output.contains("Content-Length: 0\r\n"));
+        assertTrue(output.endsWith("\r\n\r\n"));
+        assertEquals("", outputStream.toString(StandardCharsets.UTF_8));
     }
 }

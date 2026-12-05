@@ -101,6 +101,10 @@ public class Response {
             }
                     
             if (f.isDirectory()) {
+                if (!requestUri.endsWith("/")) {
+                    writeMovedPermanentlyResponse(writer, httpVersion, requestUri + "/", request);
+                    return;
+                }
                 final File indexFile = new File(f, INDEX_FILE);
 
                 if (fileExists(indexFile)) {  // Serve the directory index file
@@ -459,5 +463,26 @@ public class Response {
         buffer.append("</body>\n</html>\n");
         
         return buffer.toString();
+    }
+
+    /**
+     * Writes an HTTP 301 Moved Permanently redirect response to normalize directory URLs with a trailing slash.
+     *
+     * @param writer      buffer for the response
+     * @param httpVersion the HTTP version used in the request
+     * @param location    the target location URI ending with '/'
+     * @param request     the client request object
+     * @throws IOException if an input or output exception occurs
+     */
+    private void writeMovedPermanentlyResponse(Writer writer, String httpVersion, String location, Request request) throws IOException {
+        String httpVersionFilled = (httpVersion == null || "".equals(httpVersion)) ? "1.1" : httpVersion;
+
+        writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
+        writer.append("Location: ").append(location).append(CRLF);
+        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
+        writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
+        writer.append(CRLF);
+        writer.flush();
+        logger.info(request.getRequestLine() + " -> 301 Moved Permanently (" + location + ")");
     }
 }
