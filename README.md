@@ -106,9 +106,9 @@ sonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
 
 ### 2. Run Analysis
 
-1. Compile the project so SonarScanner can inspect the bytecode:
+1. Compile the project, execute test and generates `target/site/jacoco/jacoco.xml`, so SonarScanner can inspect the bytecode:
    ```bash
-   mvn clean test-compile
+   mvn clean test
    ```
 2. Run **SonarScanner CLI** pointing to your SonarQube server (`http://localhost:9000` by default) with your generated project token:
    ```bash
