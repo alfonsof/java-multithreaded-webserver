@@ -181,7 +181,6 @@ public class Response {
      */
     private void writePathNotExistResponse(Writer writer, String httpVersion, Request request)  throws IOException {
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_BAD_REQUEST, ServerSettings.HTTP_STR_BAD_REQUEST);
-        addResponseHeader(CONTENT_LENGTH_TEXT, "0");
         writer.flush();
         logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_BAD_REQUEST);
     }
@@ -252,7 +251,6 @@ public class Response {
      */
     private void writeFileKOReponse(Writer writer, String httpVersion, Request request) throws IOException {
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_NOT_FOUND, ServerSettings.HTTP_STR_NOT_FOUND);
-        addResponseHeader(CONTENT_LENGTH_TEXT, "0");
         writer.flush();
         logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_NOT_FOUND);
     }
@@ -312,7 +310,8 @@ public class Response {
     }
 
     /**
-     * Formats and writes an HTTP error response including status code and HTML body text.
+     * Formats and writes an HTTP error response including status line, headers
+     * (Content-Type, Connection and the real Content-Length) and an HTML body.
      *
      * @param writer      buffer for the response
      * @param httpVersion the HTTP version string
@@ -328,13 +327,25 @@ public class Response {
         } else {
             httpVersionFilled = httpVersion;
         }
-        writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF+CRLF);
-        
+
+        // The body is pure ASCII (status text and digits), so its length in characters is its length in bytes
+        final StringBuilder body = new StringBuilder();
         if  (bodyText != null && !"".equals(bodyText)) {
-            writer.append("<html><title></title><body>");
-            writer.append("<h1>").append(bodyText).append("</h1>");
-            writer.append("</body></html>");
+            body.append("<html><title></title><body>");
+            body.append("<h1>").append(bodyText).append("</h1>");
+            body.append("</body></html>");
         }
+
+        // Headers are written directly, not through headersResponse, so nothing left over from a
+        // partially written response can end up in the error response
+        writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF);
+        if (body.length() > 0) {
+            writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
+        }
+        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
+        writer.append(CONTENT_LENGTH_TEXT).append(": ").append(Integer.toString(body.length())).append(CRLF);
+        writer.append(CRLF);
+        writer.append(body);
     }
 
     /**

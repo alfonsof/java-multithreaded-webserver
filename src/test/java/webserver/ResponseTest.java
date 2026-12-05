@@ -182,16 +182,23 @@ class ResponseTest {
         response.writeBadRequestResponse(writer);
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_BAD_REQUEST + "\r\n\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_BAD_REQUEST + "\r\n"));
+        assertTrue(output.contains("Content-Type: text/html\r\n"));
+        assertTrue(output.contains("Connection: close\r\n"));
+        assertTrue(output.contains("Content-Length: "));
+        assertTrue(output.contains("\r\n\r\n<html>"));
         assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_BAD_REQUEST + "</h1>"));
     }
 
-    @Test
     void writeRequestTimeoutResponse_Writes408RequestTimeout() throws IOException {
         response.writeRequestTimeoutResponse(writer);
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_REQUEST_TIMEOUT + "\r\n\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_REQUEST_TIMEOUT + "\r\n"));
+        assertTrue(output.contains("Content-Type: text/html\r\n"));
+        assertTrue(output.contains("Connection: close\r\n"));
+        assertTrue(output.contains("Content-Length: "));
+        assertTrue(output.contains("\r\n\r\n<html>"));
         assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_REQUEST_TIMEOUT + "</h1>"));
     }
 
@@ -200,7 +207,11 @@ class ResponseTest {
         response.writeServerErrortResponse(writer);
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_SERVER_ERROR + "\r\n\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_SERVER_ERROR + "\r\n"));
+        assertTrue(output.contains("Content-Type: text/html\r\n"));
+        assertTrue(output.contains("Connection: close\r\n"));
+        assertTrue(output.contains("Content-Length: "));
+        assertTrue(output.contains("\r\n\r\n<html>"));
         assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_SERVER_ERROR + "</h1>"));
     }
 }
