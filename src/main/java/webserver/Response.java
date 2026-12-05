@@ -498,7 +498,7 @@ public class Response {
 
         return buffer.toString();
     }
-    
+
     /**
      * Formats a byte count into a human-readable size string in bytes or kilobytes.
      *
