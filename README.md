@@ -99,7 +99,7 @@ sonar.java.binaries=target/classes
 sonar.java.test.binaries=target/test-classes
 
 sonar.sourceEncoding=UTF-8
-sonar.java.source=8
+sonar.java.source=21
 ```
 
 ### 2. Run Analysis
