@@ -1,11 +1,13 @@
 package webserver;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Date;
@@ -94,8 +96,16 @@ public class Response {
             }
             
             logger.trace("Request Uri: " + requestUri);
+            final String rawPath = uriPath(requestUri);  // Path as sent by the client, without query string or fragment
+            final String query = uriQuery(requestUri);
+            final String path = percentDecode(rawPath);  // Path with the %xx escapes decoded
+            logger.trace("Request path: " + path);
+            if (path.indexOf('\0') >= 0) {  // Null character (it can also come from %00)
+                writePathNotExistResponse(writer, httpVersion, request);
+                return;
+            }
                 
-            final File f = fileAndPath(requestUri);
+            final File f = fileAndPath(path);
 
             if (!pathExist(f)) {  // Path not exist
                 writePathNotExistResponse(writer, httpVersion, request);
@@ -108,8 +118,8 @@ public class Response {
             }
 
             if (f.isDirectory()) {
-                if (!requestUri.endsWith("/")) {
-                    writeMovedPermanentlyResponse(writer, httpVersion, directoryRedirectLocation(requestUri), request);
+                if (!rawPath.endsWith("/")) {
+                    writeMovedPermanentlyResponse(writer, httpVersion, directoryRedirectLocation(rawPath, query), request);
                     return;
                 }
                 final File indexFile = new File(f, INDEX_FILE);
@@ -117,7 +127,7 @@ public class Response {
                 if (fileExists(indexFile)) {  // Serve the directory index file
                     writeFileOKReponse(writer, httpVersion, method, output, indexFile);
                 } else if (serverSettings.getDirectoryListing()) {  // No index file: serve directory listing
-                    writeDirectoryListingResponse(writer, httpVersion, f, requestUri);
+                    writeDirectoryListingResponse(writer, httpVersion, f, path);
                 } else {  // No index file and directory listing not allowed
                     writeFileKOReponse(writer, httpVersion, request);
                 }
@@ -424,16 +434,22 @@ public class Response {
      * single {@code '/'}, so the Location can never become a protocol-relative URL such as
      * {@code //host/}, which a browser would follow to another server.
      *
-     * @param requestUri the requested URI path
+     * The path is kept exactly as the client sent it (still percent-encoded) and the query
+     * string, if any, is preserved.
+     *
+     * @param rawPath the requested path, without query string, as sent by the client
+     * @param query   the query string without the leading {@code '?'}, or an empty string
      * @return the location, starting with a single {@code '/'} and ending with {@code '/'}
+     *         (just {@code "/"} for an empty path), followed by the query string if there was one
      */
-    private String directoryRedirectLocation(String requestUri) {
-        String path = requestUri;
+    private String directoryRedirectLocation(String rawPath, String query) {
+        String path = rawPath;
 
         while (path.startsWith("/") || path.startsWith("\\")) {
             path = path.substring(1);
         }
-        return "/" + path + "/";
+        final String location = path.isEmpty() ? "/" : "/" + path + "/";
+        return query.isEmpty() ? location : location + "?" + query;
     }
 
     /**
@@ -475,6 +491,118 @@ public class Response {
             logger.trace("Invalid path: " + f, e);
             return true;  // A name the file system cannot represent can not be served either
         }
+    }
+
+    /**
+     * Returns the path part of a request URI: everything before the first {@code '?'} or {@code '#'}.
+     *
+     * @param requestUri the request URI as sent by the client
+     * @return the path, still percent-encoded
+     */
+    private String uriPath(String requestUri) {
+        int end = requestUri.length();
+
+        for (int i = 0; i < requestUri.length(); i++) {
+            final char c = requestUri.charAt(i);
+            if (c == '?' || c == '#') {
+                end = i;
+                break;
+            }
+        }
+        return requestUri.substring(0, end);
+    }
+
+    /**
+     * Returns the query string of a request URI: what follows the first {@code '?'}, up to a
+     * {@code '#'} if there is one.
+     *
+     * @param requestUri the request URI as sent by the client
+     * @return the query string without the leading {@code '?'}, or an empty string if there is none
+     */
+    private String uriQuery(String requestUri) {
+        final int hash = requestUri.indexOf('#');
+        final String withoutFragment = hash < 0 ? requestUri : requestUri.substring(0, hash);
+        final int question = withoutFragment.indexOf('?');
+
+        return question < 0 ? "" : withoutFragment.substring(question + 1);
+    }
+
+    /**
+     * Decodes the {@code %xx} escapes of a URI path as UTF-8. A {@code '+'} stays a plus sign
+     * (it only means a space in form data, not in paths). A malformed escape such as {@code %zz}
+     * is kept as it is, and invalid UTF-8 is replaced by the Unicode replacement character.
+     * It must be applied once, and before removing the {@code ".."} sequences, so an encoded
+     * {@code %2e%2e} cannot get past that check.
+     *
+     * @param text the percent-encoded path
+     * @return the decoded path
+     */
+    private String percentDecode(String text) {
+        if (text.indexOf('%') < 0) {
+            return text;
+        }
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream(text.length());
+        int i = 0;
+
+        while (i < text.length()) {
+            if (text.charAt(i) == '%' && i + 2 < text.length()) {
+                final int high = hexValue(text.charAt(i + 1));
+                final int low = hexValue(text.charAt(i + 2));
+                if (high >= 0 && low >= 0) {
+                    bytes.write((high << 4) | low);
+                    i += 3;
+                    continue;
+                }
+            }
+            final int codePoint = text.codePointAt(i);
+            final byte[] encoded = new String(Character.toChars(codePoint)).getBytes(StandardCharsets.UTF_8);
+            bytes.write(encoded, 0, encoded.length);
+            i += Character.charCount(codePoint);
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Returns the value of an ASCII hexadecimal digit.
+     *
+     * @param c the character
+     * @return 0 to 15, or -1 if the character is not an ASCII hexadecimal digit
+     */
+    private int hexValue(char c) {
+        if (c >= '0' && c <= '9') {
+            return c - '0';
+        }
+        if (c >= 'a' && c <= 'f') {
+            return c - 'a' + 10;
+        }
+        if (c >= 'A' && c <= 'F') {
+            return c - 'A' + 10;
+        }
+        return -1;
+    }
+
+    /**
+     * Percent-encodes a file name so it can be used as a link: it is encoded as UTF-8 and every
+     * byte except the unreserved characters ({@code A-Z a-z 0-9 - . _ ~}) becomes {@code %XX}.
+     *
+     * @param name the file or directory name
+     * @return the encoded name
+     */
+    private String percentEncode(String name) {
+        final StringBuilder encoded = new StringBuilder();
+
+        for (byte b : name.getBytes(StandardCharsets.UTF_8)) {
+            final int value = b & 0xFF;
+            if ((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9')
+                    || value == '-' || value == '.' || value == '_' || value == '~') {
+                encoded.append((char) value);
+            } else {
+                encoded.append('%')
+                        .append(Character.toUpperCase(Character.forDigit(value >> 4, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(value & 0xF, 16)));
+            }
+        }
+        return encoded.toString();
     }
 
     /**
@@ -544,7 +672,7 @@ public class Response {
                     continue;
                 }
                 String name = entry.getName();
-                String href = entry.isDirectory() ? name + "/" : name;
+                String href = percentEncode(name) + (entry.isDirectory() ? "/" : "");
                 String label = entry.isDirectory() ? name + "/" : name;
                 String lastModified = formatter.format(java.time.Instant.ofEpochMilli(entry.lastModified()));
                 String size = entry.isDirectory() ? "-" : formatFileSize(entry.length());
