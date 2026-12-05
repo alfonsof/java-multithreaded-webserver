@@ -100,6 +100,8 @@ sonar.java.test.binaries=target/test-classes
 
 sonar.sourceEncoding=UTF-8
 sonar.java.source=21
+
+sonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
 ```
 
 ### 2. Run Analysis
@@ -112,6 +114,12 @@ sonar.java.source=21
    ```bash
    sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
    ```
+
+   On Windows
+   ```bash
+   sonar-scanner "-Dsonar.host.url=http://localhost:9000" "-Dsonar.token=<YOUR_SONAR_TOKEN>"
+   ```
+
 3. View the analysis report at `http://localhost:9000`.
 
 ## Documentation
