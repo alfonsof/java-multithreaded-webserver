@@ -4,7 +4,7 @@ A lightweight, multithreaded HTTP web server built from scratch in Java, featuri
 
 ## Key Features
 
-* **Custom Thread-Pooling Architecture:** Manages concurrent client connections via a fixed thread pool (`ThreadPooledWebServer` and `HttpWorker`)
+* **Custom Thread-Pooling Architecture:** Manages concurrent client connections via a fixed thread pool (`ThreadPooledWebServer` and `HttpWorker`).
 * **Socket & I/O Management:** Configures read timeouts on client sockets for request lines and headers to protect against stalled connections.
 * **Static File & Directory Serving:** Resolves request URIs against a configurable document root (`www/`), maps common MIME types (HTML, CSS, JS, images, PDF), serves `index.html` when present, generates HTML directory listings when enabled, and redirects directory requests missing a trailing `/` with `301 Moved Permanently`.
 * **Robust Error Handling & Logging:** Produces standard HTTP responses (`200 OK`, `301 Moved Permanently`, `400 Bad Request`, `404 Not Found`, `408 Request Timeout`, `500 Server Error`, `501 Not Implemented`) integrated with **Log4j2**.
@@ -52,7 +52,7 @@ Once started, open `http://localhost:9090` in your browser.
 The document root includes test files such as `index.html`, `images.html` (with associated `.gif` images), subdirectories (`dir/dir.html`), and various sample formats under `www/test-files/` (`.gif`, `.jpg`, `.png`, `.doc`, `.docx`, `.pdf`, `.xls`, `.xlsx`).
 
   | File		    | Comment                                   |
-  | --------------- | ----------------------------------------- |
+  | ---------------------- | ----------------------------------------- |
   | index.html		| Sample HTML page                          |
   | images.html	| HTML page referencing multiple images            |
   | img/*.gif		| GIF images used by images.html               |
@@ -82,7 +82,7 @@ Run integration tests (`WebServerIT`) with the server running:
 
 ## Code Quality (SonarQube)
 
-The repository includes sonar-project.properties for static analysis with **SonarQube** and **SonarScanner CLI**.
+The repository includes `sonar-project.properties` for static analysis with **SonarQube** and **SonarScanner CLI**.
 
 ### 1. Configuration (`sonar-project.properties`)
 
