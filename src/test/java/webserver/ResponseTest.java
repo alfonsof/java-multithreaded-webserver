@@ -93,7 +93,10 @@ class ResponseTest {
         String output = writer.toString();
         assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
         assertTrue(output.contains("Content-Type: text/html\r\n"));
-        assertTrue(output.contains("<title>Directory listing</title>"));
+        assertTrue(output.contains("<title>Index of /docs/</title>"));
+        assertTrue(output.contains("<h1>Index of /docs/</h1>"));
+        assertTrue(output.contains("<th>Name</th><th>Last modified</th><th>Size</th>"));
+        assertTrue(output.contains("<a href=\"../\">../</a>"));
         assertTrue(output.contains("<a href=\"nestedFolder/\">nestedFolder/</a>"));
         assertTrue(output.contains("<a href=\"guide.pdf\">guide.pdf</a>"));
     }

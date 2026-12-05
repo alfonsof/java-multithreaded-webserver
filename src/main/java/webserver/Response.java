@@ -110,7 +110,7 @@ public class Response {
                 if (fileExists(indexFile)) {  // Serve the directory index file
                     writeFileOKReponse(writer, httpVersion, method, output, indexFile);
                 } else if (serverSettings.getDirectoryListing()) {  // No index file: serve directory listing
-                    writeDirectoryListingResponse(writer, httpVersion, f);
+                    writeDirectoryListingResponse(writer, httpVersion, f, requestUri);
                 } else {  // No index file and directory listing not allowed
                     writeFileKOReponse(writer, httpVersion, request);
                 }
@@ -195,10 +195,11 @@ public class Response {
      * @param writer      buffer for the response headers and body
      * @param httpVersion the HTTP version used in the request
      * @param f           the directory file object
+     * @param requestUri  the requested URI path used to build the index heading
      * @throws IOException if an input or output exception occurs
      */
-    private void writeDirectoryListingResponse(Writer writer, String httpVersion, File f)  throws IOException {
-        String buffer = buildDirectoryList(f);
+    private void writeDirectoryListingResponse(Writer writer, String httpVersion, File f, String requestUri) throws IOException {
+        String buffer = buildDirectoryList(f, requestUri);
         int lenBuffer = buffer.length();
         logger.trace("Directory to listing: " + f.getName());
         logger.trace("Directory Listing buffer: " + buffer);
@@ -444,25 +445,85 @@ public class Response {
      * Builds an HTML string representing the directory listing for the given folder.
      *
      * @param dir the directory file object
+     * @param requestUri the requested URI path shown in the index title and heading
      * @return the HTML formatted directory listing string
      */
-    private String buildDirectoryList(File dir) {
+    private String buildDirectoryList(File dir, String requestUri) {
+        String normalizedUri = (requestUri == null || requestUri.isEmpty())
+                ? "/"
+                : (requestUri.endsWith("/") ? requestUri : requestUri + "/");
+        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter
+                .ofPattern("yyyy-MM-dd HH:mm")
+                .withZone(java.time.ZoneId.systemDefault());
+
         StringBuilder buffer = new StringBuilder();
-        buffer.append("<html>\n<title>Directory listing</title>\n<body>\n"). 
-               append("<a href=\"..\">Parent Directory</a><br>\n");
-        String[] list = dir.list();
-        for (int i = 0; list != null && i < list.length; i++) {
-            File f = new File(dir, list[i]);
-            if (f.isDirectory()) {
-                buffer.append("<a href=\""+list[i]+"/\">"+list[i]+"/</a><br>");
-            } else {
-                buffer.append("<a href=\""+list[i]+"\">"+list[i]+"</a><br>");
+        buffer.append("<html>\n<head><title>Index of ").append(escapeHtml(normalizedUri)).append("</title>\n");
+        buffer.append("<style>\n");
+        buffer.append("body { font-family: sans-serif; }\n");
+        buffer.append("table { border-collapse: collapse; }\n");
+        buffer.append("th, td { padding: 4px 24px 4px 0; text-align: left; white-space: nowrap; }\n");
+        buffer.append("th:last-child, td:last-child { text-align: right; padding-right: 0; }\n");
+        buffer.append("</style>\n</head>\n<body>\n");
+        buffer.append("<h1>Index of ").append(escapeHtml(normalizedUri)).append("</h1>\n");
+        buffer.append("<table>\n");
+        buffer.append("<thead><tr><th>Name</th><th>Last modified</th><th>Size</th></tr></thead>\n");
+        buffer.append("<tbody>\n");
+        buffer.append("<tr><td><a href=\"../\">../</a></td><td></td><td>-</td></tr>\n");
+
+        File[] entries = dir.listFiles();
+        if (entries != null) {
+            java.util.Arrays.sort(entries, java.util.Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+            for (File entry : entries) {
+                if (entry.isHidden()) {
+                    continue;
+                }
+                String name = entry.getName();
+                String href = entry.isDirectory() ? name + "/" : name;
+                String label = entry.isDirectory() ? name + "/" : name;
+                String lastModified = formatter.format(java.time.Instant.ofEpochMilli(entry.lastModified()));
+                String size = entry.isDirectory() ? "-" : formatFileSize(entry.length());
+
+                buffer.append("<tr>")
+                        .append("<td><a href=\"").append(escapeHtml(href)).append("\">")
+                        .append(escapeHtml(label)).append("</a></td>")
+                        .append("<td>").append(lastModified).append("</td>")
+                        .append("<td>").append(size).append("</td>")
+                        .append("</tr>\n");
             }
         }
-        buffer.append("<p><hr><br><i>" + (new Date()) + "</i>\n");
+
+        buffer.append("</tbody>\n</table>\n");
+        buffer.append("<hr><i>").append(formatter.format(java.time.Instant.now())).append("</i>\n");
         buffer.append("</body>\n</html>\n");
-        
+
         return buffer.toString();
+    }
+    
+    /**
+     * Formats a byte count into a human-readable size string in bytes or kilobytes.
+     *
+     * @param bytes the file size in bytes
+     * @return the formatted size string (e.g., {@code "23.0 KB"} or {@code "512 B"})
+     */
+    private String formatFileSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        double kb = bytes / 1024.0;
+        return String.format(java.util.Locale.ROOT, "%.1f KB", kb);
+    }
+
+    /**
+     * Escapes special HTML characters in a string to prevent malformed markup or XSS in directory listings.
+     *
+     * @param text the raw text to escape
+     * @return the HTML-escaped string
+     */
+    private String escapeHtml(String text) {
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 
     /**
