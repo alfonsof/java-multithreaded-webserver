@@ -11,13 +11,14 @@
     <description>Multi-threaded web server with thread-pooling</description>
   
     <properties>
-      <jdk.version>21</jdk.version>
-      <maven.compiler.source>${jdk.version}</maven.compiler.source>
-      <maven.compiler.target>${jdk.version}</maven.compiler.target>
-      <log4j.version>2.26.1</log4j.version>
-      <junit.version>5.14.1</junit.version>
-      <mockito.version>5.24.0</mockito.version>
-      <httpcomponents.version>5.6.5</httpcomponents.version>
+        <jdk.version>21</jdk.version>
+        <maven.compiler.source>${jdk.version}</maven.compiler.source>
+        <maven.compiler.target>${jdk.version}</maven.compiler.target>
+        <log4j.version>2.26.1</log4j.version>
+        <junit.version>5.14.1</junit.version>
+        <mockito.version>5.24.0</mockito.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <httpcomponents.version>5.6.5</httpcomponents.version>
     </properties>
   
     <dependencies>
@@ -112,6 +113,28 @@
                     <reportOutputDirectory>${project.build.directory}/site</reportOutputDirectory>
                     <destDir>apidocs</destDir>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <!-- Prepare the JaCoCo agent before running the tests. -->
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <!-- Generate the report after running the tests -->
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
