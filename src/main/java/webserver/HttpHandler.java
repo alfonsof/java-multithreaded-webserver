@@ -64,7 +64,7 @@ public class HttpHandler {
             response.writeRequestTimeoutResponse(writer);
         } catch (SocketException e) {
             logger.trace("handleConnection - SocketException: ", e);
-            response.writeServerErrortResponse(writer);
+            response.writeServerErrorResponse(writer);
         }
 
         writer.close();

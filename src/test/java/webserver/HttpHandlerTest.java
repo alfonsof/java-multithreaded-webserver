@@ -113,7 +113,7 @@ class HttpHandlerTest {
 
             // Verify that a 500 Server Error response was written (matching method name typo in source)
             Response responseMock = mockedResponse.constructed().get(0);
-            verify(responseMock).writeServerErrortResponse(any(Writer.class));
+            verify(responseMock).writeServerErrorResponse(any(Writer.class));
             verify(responseMock, never()).writeResponse();
         }
     }
