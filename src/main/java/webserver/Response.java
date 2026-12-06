@@ -10,7 +10,6 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -107,6 +106,11 @@ public class Response {
                 
             final File f = fileAndPath(path);
 
+            if (isOutsideDocumentRoot(f)) {  // Path traversal: ".." segments leading out of the document root
+                writeForbiddenResponse(writer, httpVersion, request);
+                return;
+            }
+
             if (!pathExist(f)) {  // Path not exist
                 writePathNotExistResponse(writer, httpVersion, request);
                 return;
@@ -127,7 +131,7 @@ public class Response {
                 if (fileExists(indexFile)) {  // Serve the directory index file
                     writeFileOKReponse(writer, httpVersion, method, output, indexFile);
                 } else if (serverSettings.getDirectoryListing()) {  // No index file: serve directory listing
-                    writeDirectoryListingResponse(writer, httpVersion, f, path);
+                    writeDirectoryListingResponse(writer, httpVersion, method, output, f, path);
                 } else {  // No index file and directory listing not allowed
                     writeFileKOReponse(writer, httpVersion, request);
                 }
@@ -172,7 +176,7 @@ public class Response {
      * @param writer buffer for the response
      * @throws IOException if an input or output exception occurs
      */
-    public void writeServerErrortResponse(Writer writer) throws IOException {
+    public void writeServerErrorResponse(Writer writer) throws IOException {
         writeHttpError(writer, "", ServerSettings.HTTP_STR_SERVER_ERROR, ServerSettings.HTTP_STR_SERVER_ERROR);
         writer.flush();
         logger.info(ServerSettings.HTTP_STR_SERVER_ERROR);
@@ -208,30 +212,38 @@ public class Response {
 
     /**
      * Generates and writes an HTML directory listing response for the specified directory.
+     * The body is always written as UTF-8 and the Content-Length is its length in bytes (not in
+     * characters), whatever the default charset of the platform is. For a HEAD request only the
+     * headers are written.
      *
-     * @param writer      buffer for the response headers and body
+     * @param writer      buffer for the response headers
      * @param httpVersion the HTTP version used in the request
+     * @param method      the HTTP request method (e.g., GET, HEAD)
+     * @param output      output stream to write the body
      * @param f           the directory file object
      * @param requestUri  the requested URI path used to build the index heading
      * @throws IOException if an input or output exception occurs
      */
-    private void writeDirectoryListingResponse(Writer writer, String httpVersion, File f, String requestUri) throws IOException {
-        String buffer = buildDirectoryList(f, requestUri);
-        int lenBuffer = buffer.length();
+    private void writeDirectoryListingResponse(Writer writer, String httpVersion, String method, OutputStream output,
+                                               File f, String requestUri) throws IOException {
+        final String buffer = buildDirectoryList(f, requestUri);
+        final byte[] body = buffer.getBytes(StandardCharsets.UTF_8);
         logger.trace("Directory to listing: " + f.getName());
         logger.trace("Directory Listing buffer: " + buffer);
-        logger.trace("Directory Listing length: " + lenBuffer);
+        logger.trace("Directory Listing length: " + body.length);
         writeStatusLineOK(writer, httpVersion);
-        addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT);
+        addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT + "; charset=UTF-8");
         addResponseHeader(CONNECTION_TEXT, "close");
-        addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(lenBuffer));
+        addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(body.length));
         writer.append(getResponseHeaders());
         logger.trace("Response Headers: " + getResponseHeaders());
         writer.append(CRLF);
         logger.trace("Response: CRLF");
-        writer.append(buffer);
-        logger.trace("Response Buffer: " + buffer);
         writer.flush();
+        if (method != null && !"HEAD".equals(method)) {
+            output.write(body);
+            output.flush();
+        }
         logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_OK);
     }
 
@@ -278,6 +290,20 @@ public class Response {
     }
 
     /**
+     * Writes an HTTP 403 Forbidden error response, used for path traversal attempts.
+     *
+     * @param writer      buffer for the response
+     * @param httpVersion the HTTP version used in the request
+     * @param request     the client request object
+     * @throws IOException if an input or output exception occurs
+     */
+    private void writeForbiddenResponse(Writer writer, String httpVersion, Request request) throws IOException {
+        writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_FORBIDDEN, ServerSettings.HTTP_STR_FORBIDDEN);
+        writer.flush();
+        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_FORBIDDEN);
+    }
+
+    /**
      * Writes an HTTP 501 Not Implemented response for unsupported HTTP methods.
      *
      * @param writer  buffer for the response
@@ -308,7 +334,7 @@ public class Response {
      * @throws IOException if an input or output exception occurs
      */
     private void writeBody(OutputStream os, File f) throws IOException {
-        try (InputStream is = new FileInputStream(f);
+        try (InputStream is = new FileInputStream(f)
         ) {
             byte[] buffer = new byte[serverSettings.getFileBufferSize()];
             while (is.available() > 0) {
@@ -344,7 +370,7 @@ public class Response {
     private void writeHttpError(Writer writer, String httpVersion, String statusCode, String bodyText) throws IOException {
         String httpVersionFilled;
         
-        if  (httpVersion == null || "".equals(httpVersion)) {
+        if  (httpVersion == null || httpVersion.isEmpty()) {
             httpVersionFilled = "1.1";
         } else {
             httpVersionFilled = httpVersion;
@@ -352,7 +378,7 @@ public class Response {
 
         // The body is pure ASCII (status text and digits), so its length in characters is its length in bytes
         final StringBuilder body = new StringBuilder();
-        if  (bodyText != null && !"".equals(bodyText)) {
+        if  (bodyText != null && !bodyText.isEmpty()) {
             body.append("<html><title></title><body>");
             body.append("<h1>").append(bodyText).append("</h1>");
             body.append("</body></html>");
@@ -361,7 +387,7 @@ public class Response {
         // Headers are written directly, not through headersResponse, so nothing left over from a
         // partially written response can end up in the error response
         writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF);
-        if (body.length() > 0) {
+        if (!body.isEmpty()) {
             writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
         }
         writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
@@ -381,17 +407,26 @@ public class Response {
     }
 
     /**
-     * Resolves the requested URI string into a safe file path within the server's document root.
+     * Resolves the requested URI path into a file below the server's document root. The {@code ".."}
+     * and {@code "."} segments are resolved here (a name such as {@code a..b.txt} is not touched), so
+     * the result can lie outside the document root: callers must check {@link #isOutsideDocumentRoot(File)}
+     * before using it.
      *
-     * @param path the requested URI path
+     * @param path the requested URI path, already percent-decoded
      * @return the resolved {@link File} object
      */
     private File fileAndPath(String path) {
-        String modifiedPath = path.replace("..", "");  // Remove possible parent path ".."
+        String modifiedPath = path;
+
         while (modifiedPath.startsWith("/")) {  // Strip off leading slashes
             modifiedPath = modifiedPath.substring(1);
         }
-        return new File(serverSettings.getDocumentRoot(), modifiedPath);
+        final File file = new File(serverSettings.getDocumentRoot(), modifiedPath);
+        try {
+            return file.toPath().normalize().toFile();  // Resolve ".." and "." segments
+        } catch (InvalidPathException e) {
+            return file;  // A name the file system cannot represent: the later checks answer 404
+        }
     }
 
     /**
@@ -490,6 +525,23 @@ public class Response {
         } catch (InvalidPathException e) {
             logger.trace("Invalid path: " + f, e);
             return true;  // A name the file system cannot represent can not be served either
+        }
+    }
+
+    /**
+     * Checks whether a path escapes the document root once its {@code ".."} segments are resolved
+     * (path traversal). Only whole {@code ".."} segments count, and one that stays inside the
+     * document root is allowed. Symbolic links are not resolved.
+     *
+     * @param f the file or directory to check
+     * @return {@code true} if the path lies outside the document root; {@code false} otherwise
+     */
+    private boolean isOutsideDocumentRoot(File f) {
+        try {
+            final Path root = new File(serverSettings.getDocumentRoot()).toPath().toAbsolutePath().normalize();
+            return !f.toPath().toAbsolutePath().normalize().startsWith(root);
+        } catch (InvalidPathException e) {
+            return false;  // Not representable, so it cannot be traversal: the later checks answer 404
         }
     }
 
@@ -730,7 +782,7 @@ public class Response {
      * @throws IOException if an input or output exception occurs
      */
     private void writeMovedPermanentlyResponse(Writer writer, String httpVersion, String location, Request request) throws IOException {
-        String httpVersionFilled = (httpVersion == null || "".equals(httpVersion)) ? "1.1" : httpVersion;
+        String httpVersionFilled = (httpVersion == null || httpVersion.isEmpty()) ? "1.1" : httpVersion;
 
         writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
         writer.append("Location: ").append(location).append(CRLF);
