@@ -36,10 +36,10 @@ public class Response {
     private static final String CONTENT_LENGTH_TEXT = "Content-Length";
     private static final String TEXT_HTML_TYPE_TEXT = "text/html";
     private static final Logger logger = LogManager.getLogger(Response.class.getName());
-    private static Map<String,String> mapMime;
-    private ServerSettings serverSettings;
-    private Request request;
-    private OutputStream output;
+    private static final Map<String,String> mapMime;
+    private final ServerSettings serverSettings;
+    private final Request request;
+    private final OutputStream output;
     private final Writer writer;
     private final StringBuilder headersResponse = new StringBuilder();
     
@@ -93,12 +93,12 @@ public class Response {
                 writeHttpVersionNotImplementedResponse(writer, httpVersion, request);
                 return;
             }
-            
-            logger.trace("Request Uri: " + requestUri);
+
+            logger.trace("Request Uri: {}", requestUri);
             final String rawPath = uriPath(requestUri);  // Path as sent by the client, without query string or fragment
             final String query = uriQuery(requestUri);
             final String path = percentDecode(rawPath);  // Path with the %xx escapes decoded
-            logger.trace("Request path: " + path);
+            logger.trace("Request path: {}", path);
             if (path.indexOf('\0') >= 0) {  // Null character (it can also come from %00)
                 writePathNotExistResponse(writer, httpVersion, request);
                 return;
@@ -193,7 +193,7 @@ public class Response {
     private void writeHttpVersionNotImplementedResponse(Writer writer, String httpVersion, Request request)  throws IOException { 
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_NOT_IMPLEMENTED, ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "  (http version " + httpVersion + ")" );
         writer.flush();
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + " (http version " + httpVersion + ")");
+        logger.info("{} -> {} (http version {})", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_IMPLEMENTED, httpVersion);
     }
 
     /**
@@ -207,7 +207,7 @@ public class Response {
     private void writePathNotExistResponse(Writer writer, String httpVersion, Request request)  throws IOException {
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_BAD_REQUEST, ServerSettings.HTTP_STR_BAD_REQUEST);
         writer.flush();
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_BAD_REQUEST);
+        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_BAD_REQUEST);
     }
 
     /**
@@ -228,15 +228,15 @@ public class Response {
                                                File f, String requestUri) throws IOException {
         final String buffer = buildDirectoryList(f, requestUri);
         final byte[] body = buffer.getBytes(StandardCharsets.UTF_8);
-        logger.trace("Directory to listing: " + f.getName());
-        logger.trace("Directory Listing buffer: " + buffer);
-        logger.trace("Directory Listing length: " + body.length);
+        logger.trace("Directory to listing: {}", f.getName());
+        logger.trace("Directory Listing buffer: {}", buffer);
+        logger.trace("Directory Listing length: {}", body.length);
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT + "; charset=UTF-8");
         addResponseHeader(CONNECTION_TEXT, "close");
         addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(body.length));
         writer.append(getResponseHeaders());
-        logger.trace("Response Headers: " + getResponseHeaders());
+        logger.trace("Response Headers: {}", getResponseHeaders());
         writer.append(CRLF);
         logger.trace("Response: CRLF");
         writer.flush();
@@ -244,7 +244,7 @@ public class Response {
             output.write(body);
             output.flush();
         }
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_OK);
+        logger.info(" {} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_OK);
     }
 
     /**
@@ -258,13 +258,13 @@ public class Response {
      * @throws IOException if an input or output exception occurs
      */
     private void writeFileOKReponse(Writer writer, String httpVersion, String method, OutputStream output, File f) throws IOException {
-        logger.trace("Serving: " + f.getName());
+        logger.trace("Serving: {}", f.getName());
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(CONTENT_TYPE_TEXT, getMimeTypeByExtension(f));
         addResponseHeader(CONNECTION_TEXT, "close");
         addResponseHeader(CONTENT_LENGTH_TEXT, Long.toString(f.length()));
         writer.append(getResponseHeaders());
-        logger.trace("Response Headers: " + getResponseHeaders());
+        logger.trace("Response Headers: {}", getResponseHeaders());
         writer.append(CRLF);
         logger.trace("Response: CRLF");
         writer.flush();
@@ -272,7 +272,7 @@ public class Response {
             writeBody(output, f);
         }
         writer.flush();
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_OK);
+        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_OK);
     }
 
     /**
@@ -286,7 +286,7 @@ public class Response {
     private void writeFileKOReponse(Writer writer, String httpVersion, Request request) throws IOException {
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_NOT_FOUND, ServerSettings.HTTP_STR_NOT_FOUND);
         writer.flush();
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_NOT_FOUND);
+        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_FOUND);
     }
 
     /**
@@ -300,7 +300,7 @@ public class Response {
     private void writeForbiddenResponse(Writer writer, String httpVersion, Request request) throws IOException {
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_FORBIDDEN, ServerSettings.HTTP_STR_FORBIDDEN);
         writer.flush();
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_FORBIDDEN);
+        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_FORBIDDEN);
     }
 
     /**
@@ -313,7 +313,7 @@ public class Response {
     private void writeNotImplementedResponse(Writer writer, Request request) throws IOException {
         writeHttpError(writer, "", ServerSettings.HTTP_STR_NOT_IMPLEMENTED, ServerSettings.HTTP_STR_NOT_IMPLEMENTED);
         writer.flush();
-        logger.info(request.getRequestLine() + " -> " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED);
+        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_IMPLEMENTED);
     }
 
     /**
@@ -354,7 +354,7 @@ public class Response {
     private void writeStatusLineOK(Writer writer, String httpVersion) throws IOException {
         String str = "HTTP/" + httpVersion + ' ' + ServerSettings.HTTP_STR_OK + CRLF;
         writer.append(str);
-        logger.trace("Response: " + str);
+        logger.trace("Response: {}", str);
     }
 
     /**
@@ -403,7 +403,7 @@ public class Response {
      * @return {@code true} if implemented; {@code false} otherwise
      */
     private boolean isHttpVersionImplemented(String httpVersion) {
-        return (httpVersion != null) && ("1.0".equals(httpVersion) || "1.1".equals(httpVersion));
+        return "1.0".equals(httpVersion) || "1.1".equals(httpVersion);
     }
 
     /**
@@ -523,7 +523,7 @@ public class Response {
             }
             return false;
         } catch (InvalidPathException e) {
-            logger.trace("Invalid path: " + f, e);
+            logger.trace("Invalid path: {}", f, e);
             return true;  // A name the file system cannot represent can not be served either
         }
     }
@@ -611,7 +611,7 @@ public class Response {
             bytes.write(encoded, 0, encoded.length);
             i += Character.charCount(codePoint);
         }
-        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+        return bytes.toString(StandardCharsets.UTF_8);
     }
 
     /**
@@ -668,8 +668,8 @@ public class Response {
         String extension = fileName.substring(fileName.lastIndexOf('.') + 1);
         
         String mimeType = mapMime.get(extension);
-        logger.trace("Extension file: " + extension);
-        logger.trace("Mime type: " + mimeType);
+        logger.trace("Extension file: {}", extension);
+        logger.trace("Mime type: {}", mimeType);
         if (mimeType != null) {
             return mimeType;
         } else {  // unknown mime type of file
@@ -790,6 +790,6 @@ public class Response {
         writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
         writer.append(CRLF);
         writer.flush();
-        logger.info(request.getRequestLine() + " -> 301 Moved Permanently (" + location + ")");
+        logger.info("{} -> 301 Moved Permanently ({})", request.getRequestLine(), location);
     }
 }

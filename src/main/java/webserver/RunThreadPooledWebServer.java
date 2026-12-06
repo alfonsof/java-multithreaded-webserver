@@ -36,7 +36,7 @@ public class RunThreadPooledWebServer {
         // Test if exist Document Root
         File documentDir = new File(serverSettings.getDocumentRoot());
         if (!documentDir.exists() && !documentDir.isDirectory()) {
-            logger.error("No exists Document Root [" + documentDir.getAbsolutePath() + "]");
+            logger.error("No exists Document Root [{}]", documentDir.getAbsolutePath());
             logger.error("Web Server Stopped");
             return -1;
         }

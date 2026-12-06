@@ -20,10 +20,10 @@ public class Request {
 
     private static final Pattern HEADER_LINE_ACCEPTED = Pattern.compile("([^:]*+):\\s*+(.*)");
     private static final Logger logger = LogManager.getLogger(Request.class.getName());
-    private ServerSettings serverSettings;
-    private Socket clientSocket;
-    private InputStream input;
-    private BufferedReader reader;
+    private final ServerSettings serverSettings;
+    private final Socket clientSocket;
+    private final InputStream input;
+    private final BufferedReader reader;
     private String requestLine;
 
     /**
@@ -40,8 +40,8 @@ public class Request {
         this.clientSocket = clientSocket;
         this.input = input;
         this.reader = reader;
-        logger.trace("Request->clientSocket: " + this.clientSocket);
-        logger.trace("Request->input: " + this.input);
+        logger.trace("Request->clientSocket: {}", this.clientSocket);
+        logger.trace("Request->input: {}", this.input);
     }
 
     /**
@@ -54,7 +54,7 @@ public class Request {
         Map<String, String> requestHeaders;
         
         requestLine = readRequestLine();
-        if ((requestLine != null) && (!"".equals(this.requestLine))) {  // No empty requestLine
+        if (requestLine != null && !this.requestLine.isEmpty()) {  // No empty requestLine
             requestHeaders = readRequestHeaders(reader);
             if (!requestHeaders.isEmpty()) {  // No empty requestHeaders
                 return true;
@@ -85,7 +85,7 @@ public class Request {
         
         clientSocket.setSoTimeout(serverSettings.getRequestReadTimeout());
         reqLine = reader.readLine();
-        logger.trace("Request line: " + reqLine);
+        logger.trace("Request line: {}", reqLine);
     
         return reqLine;
     }
@@ -106,19 +106,19 @@ public class Request {
         clientSocket.setSoTimeout(serverSettings.getHeaderReadTimeout());
         do {
             String headerLine = reader.readLine();
-            logger.trace("Request Header line: " + headerLine);
+            logger.trace("Request Header line: {}", headerLine);
             if (headerLine == null) {  // The client closed the connection in the middle of the headers
                 logger.info("Connection closed by the client while reading headers");
                 return new LinkedHashMap<>();  // Incomplete request: readRequest() rejects it
             }
             length = headerLine.length();
-            logger.trace("Header line Lenght: " + length);
+            logger.trace("Header line Length: {}", length);
             if (length > 0) {
                 Matcher matcher = HEADER_LINE_ACCEPTED.matcher(headerLine);
                 if (matcher.matches()) {
                     headers.put(matcher.group(1), matcher.group(2).toLowerCase());
                 } else {
-                    logger.info("Skipping invalid header: " + headerLine);
+                    logger.info("Skipping invalid header: {}", headerLine);
                 }
             }
         } while (length > 0);

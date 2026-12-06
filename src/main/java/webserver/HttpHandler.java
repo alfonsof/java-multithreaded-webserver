@@ -22,8 +22,8 @@ import org.apache.logging.log4j.Logger;
 public class HttpHandler {
 
     private static final Logger logger = LogManager.getLogger(HttpHandler.class.getName());
-    private ServerSettings serverSettings;
-    private Socket clientSocket = null;
+    private final ServerSettings serverSettings;
+    private final Socket clientSocket;
 
     /**
      * Constructs a new {@code HttpHandler} instance.

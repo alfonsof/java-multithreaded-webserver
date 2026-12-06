@@ -16,11 +16,11 @@ import org.apache.logging.log4j.LogManager;
  */
 public class ThreadPooledWebServer implements Runnable {
     private static final Logger logger = LogManager.getLogger(ThreadPooledWebServer.class.getName());
-    private ServerSettings  serverSettings;
-    private int             serverPort    = 9090;
+    private final ServerSettings  serverSettings;
+    private final int             serverPort;
     private ServerSocket    serverSocket  = null;
     private boolean         isStopped     = false;
-    private ExecutorService threadPool;
+    private final ExecutorService threadPool;
 
     /**
      * Constructs a new {@code ThreadPooledWebServer} with the specified server settings.
@@ -39,17 +39,17 @@ public class ThreadPooledWebServer implements Runnable {
      */
     @Override
     public void run() {
-        Thread          runningThread = null;
+        Thread runningThread;
         
         synchronized (this) {
             runningThread = Thread.currentThread();
-            logger.trace("runningThread: " + runningThread);
+            logger.trace("runningThread: {}", runningThread);
         }
         openServerSocket();
         logger.info("WebServer running");
         
         while (!isStopped()) {
-            Socket clientSocket = null;
+            Socket clientSocket;
             try {
                 clientSocket = serverSocket.accept();
             } catch (IOException e) {
@@ -88,7 +88,7 @@ public class ThreadPooledWebServer implements Runnable {
         try {
             serverSocket = new ServerSocket(serverPort);
         } catch (IOException e) {
-            logger.error("Cannot open port: " + serverPort, e);
+            logger.error("Cannot open port: {}", serverPort, e);
             throw new WebServerException("Cannot open port: " + serverPort, e);
         }
     }

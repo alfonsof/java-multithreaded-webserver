@@ -75,9 +75,9 @@ public class ServerSettings {
     private String documentRoot = DOCUMENT_ROOT_DEFAULT;
     private boolean directoryListing = DIRECTORY_LISTING;
     private int nThreads = N_THREADS_DEFAULT;
-    private int fileBufferSize = FILE_BUFFER_SIZE;
-    private int requestReadTimeout = REQUEST_READ_TIMEOUT;
-    private int headerReadTimeout = HEADER_READ_TIMEOUT;
+    private final int fileBufferSize = FILE_BUFFER_SIZE;
+    private final int requestReadTimeout = REQUEST_READ_TIMEOUT;
+    private final int headerReadTimeout = HEADER_READ_TIMEOUT;
 
     /**
      * Constructs a new {@code ServerSettings} instance.
@@ -203,13 +203,13 @@ public class ServerSettings {
                 }
             }
         }
-        logger.trace("Server Port: " + serverPort);
-        logger.trace("Document Root: " + documentRoot);
-        logger.trace("Directory Listing: " + directoryListing);
-        logger.trace("Threads number: " + nThreads);
-        logger.trace("File Buffer Size: " + fileBufferSize);
-        logger.trace("Request Read Timeout: " + requestReadTimeout);
-        logger.trace("Header Read Timeout: " + headerReadTimeout);
+        logger.trace("Server Port: {}", serverPort);
+        logger.trace("Document Root: {}", documentRoot);
+        logger.trace("Directory Listing: {}", directoryListing);
+        logger.trace("Threads number: {}", nThreads);
+        logger.trace("File Buffer Size: {}", fileBufferSize);
+        logger.trace("Request Read Timeout: {}", requestReadTimeout);
+        logger.trace("Header Read Timeout: {}", headerReadTimeout);
     }
 
     /**
@@ -219,12 +219,6 @@ public class ServerSettings {
      * @return {@code true} if the value equals "y" (case-insensitive); {@code false} otherwise
      */
     private boolean getDirectoryListing(String value) {
-        boolean dirListing = false;
-        
-        if ("y".equalsIgnoreCase(value)) {
-            dirListing = true;
-        }
-        
-        return dirListing;
+        return "y".equalsIgnoreCase(value);
     }
 }
