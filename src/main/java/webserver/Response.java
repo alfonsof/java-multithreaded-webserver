@@ -117,7 +117,7 @@ public class Response {
             }
                     
             if (isHiddenPath(f)) {  // Hidden file or directory, or inside a hidden directory
-                writeFileKOReponse(writer, httpVersion, request);
+                writeFileKOResponse(writer, httpVersion, request);
                 return;
             }
 
@@ -129,16 +129,16 @@ public class Response {
                 final File indexFile = new File(f, INDEX_FILE);
 
                 if (fileExists(indexFile)) {  // Serve the directory index file
-                    writeFileOKReponse(writer, httpVersion, method, output, indexFile);
+                    writeFileOKResponse(writer, httpVersion, method, output, indexFile);
                 } else if (serverSettings.getDirectoryListing()) {  // No index file: serve directory listing
                     writeDirectoryListingResponse(writer, httpVersion, method, output, f, path);
                 } else {  // No index file and directory listing not allowed
-                    writeFileKOReponse(writer, httpVersion, request);
+                    writeFileKOResponse(writer, httpVersion, request);
                 }
             } else if (fileExists(f)) {  // Serve file
-                writeFileOKReponse(writer, httpVersion, method, output, f);
+                writeFileOKResponse(writer, httpVersion, method, output, f);
             } else {  // File not exist
-                writeFileKOReponse(writer, httpVersion, request);
+                writeFileKOResponse(writer, httpVersion, request);
             }
 
         } else {     // Request Line not accepted
@@ -257,7 +257,7 @@ public class Response {
      * @param f           the file to be served
      * @throws IOException if an input or output exception occurs
      */
-    private void writeFileOKReponse(Writer writer, String httpVersion, String method, OutputStream output, File f) throws IOException {
+    private void writeFileOKResponse(Writer writer, String httpVersion, String method, OutputStream output, File f) throws IOException {
         logger.trace("Serving: {}", f.getName());
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(CONTENT_TYPE_TEXT, getMimeTypeByExtension(f));
@@ -283,7 +283,7 @@ public class Response {
      * @param request     the client request object
      * @throws IOException if an input or output exception occurs
      */
-    private void writeFileKOReponse(Writer writer, String httpVersion, Request request) throws IOException {
+    private void writeFileKOResponse(Writer writer, String httpVersion, Request request) throws IOException {
         writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_NOT_FOUND, ServerSettings.HTTP_STR_NOT_FOUND);
         writer.flush();
         logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_FOUND);
