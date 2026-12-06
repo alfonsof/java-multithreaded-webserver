@@ -53,6 +53,9 @@ public class ServerSettings {
     /** Status Code 400: Client error - Bad Request */
     public static final String HTTP_STR_BAD_REQUEST = "400 Bad Request";
     
+    /** Status Code 403: Client error - Forbidden */
+    public static final String HTTP_STR_FORBIDDEN = "403 Forbidden";
+
     /** Status Code 404: Client error - Not Found */
     public static final String HTTP_STR_NOT_FOUND = "404 Not Found";
     
