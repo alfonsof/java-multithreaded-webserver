@@ -43,31 +43,32 @@ public class HttpHandler {
      * @throws IOException if an input or output exception occurs during communication
      */
     public void handleConnection() throws IOException {
-        InputStream input  = clientSocket.getInputStream();
-        final BufferedReader reader = new BufferedReader(new InputStreamReader(input));
-        OutputStream output = clientSocket.getOutputStream();
-        final Writer writer = new OutputStreamWriter(output);
-        Request request = new Request(serverSettings, clientSocket, input, reader);
-        Response response = new Response(serverSettings, request, output, writer);
-        
-        try {
-            logger.trace("read()");
-            if (request.readRequest()) {
-                logger.trace("handleConnection - writeResponse");
-                response.writeResponse();
-            } else { // Wrong message in read()
-                logger.trace("handleConnection - BadRequest");
-                response.writeBadRequestResponse(writer);
-            }
-        } catch (SocketTimeoutException e) {
-            logger.trace("handleConnection - SocketTimeoutException: ", e);
-            response.writeRequestTimeoutResponse(writer);
-        } catch (SocketException e) {
-            logger.trace("handleConnection - SocketException: ", e);
-            response.writeServerErrorResponse(writer);
-        }
+        // Writer, streams and socket are always closed when the method ends, also if an exception is
+        // thrown (in that order; if one of them fails to close, the others are still closed)
+        try (clientSocket;
+             InputStream input = clientSocket.getInputStream();
+             OutputStream output = clientSocket.getOutputStream();
+             Writer writer = new OutputStreamWriter(output)) {
+            final BufferedReader reader = new BufferedReader(new InputStreamReader(input));
+            final Request request = new Request(serverSettings, clientSocket, input, reader);
+            final Response response = new Response(serverSettings, request, output, writer);
 
-        writer.close();
-        input.close();
+            try {
+                logger.trace("read()");
+                if (request.readRequest()) {
+                    logger.trace("handleConnection - writeResponse");
+                    response.writeResponse();
+                } else { // Wrong message in read()
+                    logger.trace("handleConnection - BadRequest");
+                    response.writeBadRequestResponse(writer);
+                }
+            } catch (SocketTimeoutException e) {
+                logger.trace("handleConnection - SocketTimeoutException: ", e);
+                response.writeRequestTimeoutResponse(writer);
+            } catch (SocketException e) {
+                logger.trace("handleConnection - SocketException: ", e);
+                response.writeServerErrorResponse(writer);
+            }
+        }
     }
 }
