@@ -42,6 +42,7 @@ public class Response {
     private final OutputStream output;
     private final Writer writer;
     private final StringBuilder headersResponse = new StringBuilder();
+    private boolean headRequest = false;  // true while answering a HEAD request: its error responses have no body
     
     static {
         mapMime = new ConcurrentHashMap<>();
@@ -88,6 +89,7 @@ public class Response {
             String method = requestLineMatcher.group(REQUEST_LINE_ACCEPTED_MATCH_GROUP_METHOD);
             String requestUri = requestLineMatcher.group(REQUEST_LINE_ACCEPTED_MATCH_GROUP_REQUEST_URI);
             String httpVersion = requestLineMatcher.group(REQUEST_LINE_ACCEPTED_MATCH_GROUP_HTTP_VERSION);
+            headRequest = "HEAD".equals(method);  // From here on, an error response to a HEAD request has no body
 
             if (!isHttpVersionImplemented(httpVersion)) {  // http version not implemented
                 writeHttpVersionNotImplementedResponse(writer, httpVersion, request);
@@ -359,7 +361,9 @@ public class Response {
 
     /**
      * Formats and writes an HTTP error response including status line, headers
-     * (Content-Type, Connection and the real Content-Length) and an HTML body.
+     * (Content-Type, Connection and the real Content-Length) and an HTML body. For a HEAD request
+     * the headers are the same (the Content-Length is that of the body a GET would receive) but
+     * the body is left out.
      *
      * @param writer      buffer for the response
      * @param httpVersion the HTTP version string
@@ -393,7 +397,9 @@ public class Response {
         writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
         writer.append(CONTENT_LENGTH_TEXT).append(": ").append(Integer.toString(body.length())).append(CRLF);
         writer.append(CRLF);
-        writer.append(body);
+        if (!headRequest) {  // The response to a HEAD request has the headers only
+            writer.append(body);
+        }
     }
 
     /**
