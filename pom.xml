@@ -12,8 +12,7 @@
   
     <properties>
         <jdk.version>21</jdk.version>
-        <maven.compiler.source>${jdk.version}</maven.compiler.source>
-        <maven.compiler.target>${jdk.version}</maven.compiler.target>
+        <maven.compiler.release>${jdk.version}</maven.compiler.release>
         <log4j.version>2.26.1</log4j.version>
         <junit.version>5.14.5</junit.version>
         <mockito.version>5.25.0</mockito.version>
@@ -66,8 +65,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.16.0</version>
                 <configuration>
-                    <source>${jdk.version}</source>
-                    <target>${jdk.version}</target>
+                    <release>${jdk.version}</release>
                 </configuration>
             </plugin>
             <plugin>
@@ -109,7 +107,6 @@
                 <artifactId>maven-javadoc-plugin</artifactId>
                 <version>3.12.0</version>
                 <configuration>
-                    <source>${jdk.version}</source>
                     <release>${jdk.version}</release>
                     <doclint>none</doclint>
                     <outputDirectory>${project.build.directory}/site/apidocs</outputDirectory>
