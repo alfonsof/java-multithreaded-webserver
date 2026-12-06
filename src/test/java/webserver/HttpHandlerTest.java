@@ -64,6 +64,7 @@ class HttpHandlerTest {
             Response responseMock = mockedResponse.constructed().get(0);
             verify(responseMock).writeResponse();
             verify(responseMock, never()).writeBadRequestResponse(any(Writer.class));
+            verify(clientSocket).close();
         }
     }
 
@@ -81,6 +82,7 @@ class HttpHandlerTest {
             Response responseMock = mockedResponse.constructed().get(0);
             verify(responseMock).writeBadRequestResponse(any(Writer.class));
             verify(responseMock, never()).writeResponse();
+            verify(clientSocket).close();
         }
     }
 
@@ -98,6 +100,7 @@ class HttpHandlerTest {
             Response responseMock = mockedResponse.constructed().get(0);
             verify(responseMock).writeRequestTimeoutResponse(any(Writer.class));
             verify(responseMock, never()).writeResponse();
+            verify(clientSocket).close();
         }
     }
 
@@ -111,10 +114,11 @@ class HttpHandlerTest {
             // Execute the method under test
             httpHandler.handleConnection();
 
-            // Verify that a 500 Server Error response was written (matching method name typo in source)
+            // Verify that a 500 Server Error response was written
             Response responseMock = mockedResponse.constructed().get(0);
             verify(responseMock).writeServerErrorResponse(any(Writer.class));
             verify(responseMock, never()).writeResponse();
+            verify(clientSocket).close();
         }
     }
 
@@ -125,9 +129,46 @@ class HttpHandlerTest {
                 (mock, context) -> doThrow(new IOException("Stream closed")).when(mock).readRequest());
              MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
 
-            // Verify that the IOException bubbles up to the caller
+            // Verify that the IOException bubbles up to the caller, and that the connection is closed anyway
             assertThrows(IOException.class, () -> httpHandler.handleConnection());
+            verify(clientSocket).close();
         }
+    }
+
+    @Test
+    void handleConnection_UnexpectedRuntimeException_ClosesSocketAndPropagatesException() throws IOException {
+        // Simulate an unchecked exception while reading the request
+        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
+                (mock, context) -> when(mock.readRequest()).thenThrow(new IllegalStateException("Simulated failure")));
+             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+
+            // The exception bubbles up, but the connection must not be left open
+            assertThrows(IllegalStateException.class, () -> httpHandler.handleConnection());
+            verify(clientSocket).close();
+        }
+    }
+
+    @Test
+    void handleConnection_WritingTheResponseFails_ClosesSocketAndPropagatesException() throws IOException {
+        // Simulate an I/O error while the response is being written (for example, the client went away)
+        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
+                (mock, context) -> when(mock.readRequest()).thenReturn(true));
+             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class,
+                (mock, context) -> doThrow(new IOException("Simulated write error")).when(mock).writeResponse())) {
+
+            // The exception bubbles up, but the connection must not be left open
+            assertThrows(IOException.class, () -> httpHandler.handleConnection());
+            verify(clientSocket).close();
+        }
+    }
+
+    @Test
+    void handleConnection_OutputStreamCannotBeOpened_ClosesSocketAndPropagatesException() throws IOException {
+        // Simulate a socket that fails when its output stream is requested
+        when(clientSocket.getOutputStream()).thenThrow(new IOException("Simulated socket error"));
+
+        assertThrows(IOException.class, () -> httpHandler.handleConnection());
+        verify(clientSocket).close();
     }
 }
 
