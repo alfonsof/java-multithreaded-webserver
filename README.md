@@ -26,7 +26,7 @@ Customize the server via `webserver.properties`:
 
 ## Libraries
 
-* **Apache Log4j 2:** Console and rolling file logging in `logs/` (configured via `log4j2.xml`).
+* **SLF4J + Apache Log4j 2:** Logging facade (`SLF4J`) backed by `Log4j 2` for console and rolling file logging in `logs/` (configured via `log4j2.xml`).
 * **JUnit 5:** Unit and integration test suite (`WebServerIT`).
 * **Apache HttpComponents 5:** HTTP client used in integration tests (`WebServerIT`).
 
