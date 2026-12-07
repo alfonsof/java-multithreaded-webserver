@@ -243,7 +243,7 @@ class ResponseTest {
     }
 
     @Test
-    void writeServerErrortResponse_Writes500ServerError() throws IOException {
+    void writeServerErrorResponse_Writes500ServerError() throws IOException {
         response.writeServerErrorResponse(writer);
 
         String output = writer.toString();
@@ -476,6 +476,65 @@ class ResponseTest {
         assertEquals("", head[1]);
         assertEquals(headerValue(get[0], "Content-Length"), headerValue(head[0], "Content-Length"));
         assertEquals(headerValue(get[0], "Content-Type"), headerValue(head[0], "Content-Type"));
+    }
+
+    // ---------------------------------------------------------------- HEAD requests ending in an error
+
+    @Test
+    void writeResponse_HeadRequestEndingInError_WritesSameHeadersAsGetWithoutBody() throws IOException {
+        // The document root is a sub-directory, so there is room outside it for the traversal case
+        Path docRoot = Files.createDirectory(tempDocRoot.resolve("www"));
+        Files.createDirectory(docRoot.resolve("privateDir"));
+        Files.writeString(docRoot.resolve(".env"), "SECRET", StandardCharsets.UTF_8);
+        when(serverSettings.getDocumentRoot()).thenReturn(docRoot.toString());
+
+        String[][] cases = {
+            {"/missing.html", ServerSettings.HTTP_STR_NOT_FOUND},
+            {"/privateDir/", ServerSettings.HTTP_STR_NOT_FOUND},
+            {"/.env", ServerSettings.HTTP_STR_NOT_FOUND},
+            {"/nonexistent-folder/file.html", ServerSettings.HTTP_STR_BAD_REQUEST},
+            {"/index.html%00.png", ServerSettings.HTTP_STR_BAD_REQUEST},
+            {"/../secret.txt", ServerSettings.HTTP_STR_FORBIDDEN}
+        };
+        for (String[] c : cases) {
+            String uri = c[0];
+            String status = c[1];
+            String[] get = respond("GET " + uri + " HTTP/1.1");
+            String[] head = respond("HEAD " + uri + " HTTP/1.1");
+
+            assertTrue(get[0].startsWith("HTTP/1.1 " + status + "\r\n"), uri);
+            assertTrue(get[0].contains("<h1>" + status + "</h1>"), uri);  // GET keeps its body
+            assertTrue(head[0].startsWith("HTTP/1.1 " + status + "\r\n"), uri);
+            assertTrue(head[0].endsWith("\r\n\r\n"), uri);                // HEAD: headers only
+            assertFalse(head[0].contains("<html>"), uri);
+            assertEquals("", head[1], uri);
+            assertEquals(headerValue(get[0], "Content-Length"), headerValue(head[0], "Content-Length"), uri);
+            assertEquals(headerValue(get[0], "Content-Type"), headerValue(head[0], "Content-Type"), uri);
+            assertEquals("close", headerValue(head[0], "Connection"), uri);
+            assertTrue(Integer.parseInt(headerValue(head[0], "Content-Length")) > 0, uri);
+        }
+    }
+
+    @Test
+    void writeResponse_HeadRequestWithUnsupportedHttpVersion_Writes501WithoutBody() throws IOException {
+        String[] get = respond("GET /index.html HTTP/2.0");
+        String[] head = respond("HEAD /index.html HTTP/2.0");
+
+        assertTrue(get[0].startsWith("HTTP/2.0 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(head[0].startsWith("HTTP/2.0 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(head[0].endsWith("\r\n\r\n"));
+        assertFalse(head[0].contains("<html>"));
+        assertEquals(headerValue(get[0], "Content-Length"), headerValue(head[0], "Content-Length"));
+    }
+
+    @Test
+    void writeResponse_ErrorsOfOtherMethods_KeepTheirBody() throws IOException {
+        String[] post = respond("POST /index.html HTTP/1.1");
+        String[] get = respond("GET /missing.html HTTP/1.1");
+
+        assertTrue(post[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(post[0].contains("<h1>" + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "</h1>"));
+        assertTrue(get[0].contains("<h1>" + ServerSettings.HTTP_STR_NOT_FOUND + "</h1>"));
     }
 
     // ---------------------------------------------------------------- helpers
