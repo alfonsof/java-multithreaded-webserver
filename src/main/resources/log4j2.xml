@@ -24,8 +24,8 @@
     <Loggers>
         <!-- Change level="INFO" to "TRACE" or "DEBUG" when you want to see your detailed traces -->
         <Root level="INFO">
-          <AppenderRef ref="Console"/>
-          <AppenderRef ref="RollingFile"/>
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="RollingFile"/>
         </Root>
     </Loggers>
 </Configuration>
