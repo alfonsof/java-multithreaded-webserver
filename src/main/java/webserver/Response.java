@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Manages HTTP responses, handling request routing to static files or directory listings,
@@ -35,7 +35,7 @@ public class Response {
     private static final String CONNECTION_TEXT = "Connection";
     private static final String CONTENT_LENGTH_TEXT = "Content-Length";
     private static final String TEXT_HTML_TYPE_TEXT = "text/html";
-    private static final Logger logger = LogManager.getLogger(Response.class.getName());
+    private static final Logger logger = LoggerFactory.getLogger(Response.class);
     private static final Map<String,String> mapMime;
     private final ServerSettings serverSettings;
     private final Request request;

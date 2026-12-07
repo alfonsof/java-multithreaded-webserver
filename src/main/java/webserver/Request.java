@@ -8,8 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Manages the parsing and reading of HTTP requests from a client connection.
@@ -19,7 +19,7 @@ import org.apache.logging.log4j.Logger;
 public class Request {
 
     private static final Pattern HEADER_LINE_ACCEPTED = Pattern.compile("([^:]*+):\\s*+(.*)");
-    private static final Logger logger = LogManager.getLogger(Request.class.getName());
+    private static final Logger logger = LoggerFactory.getLogger(Request.class);
     private final ServerSettings serverSettings;
     private final Socket clientSocket;
     private final InputStream input;

@@ -1,8 +1,8 @@
 package webserver;
 
 import java.io.File;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Main application class that boots and runs the thread-pooled web server.
@@ -10,8 +10,7 @@ import org.apache.logging.log4j.Logger;
  * @author Alfonso Fernandez-Barandiaran
  */
 public class RunThreadPooledWebServer {
-    private static final Logger logger = LogManager.getLogger(RunThreadPooledWebServer.class.getName());
-
+    private static final Logger logger = LoggerFactory.getLogger(RunThreadPooledWebServer.class);
     /**
      * Main entry point for the web server application.
      *

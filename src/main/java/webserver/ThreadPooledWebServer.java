@@ -5,8 +5,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import org.apache.logging.log4j.Logger;
-import org.apache.logging.log4j.LogManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Implements a multithreaded web server using a fixed thread pool to manage
@@ -15,7 +15,7 @@ import org.apache.logging.log4j.LogManager;
  * @author Alfonso Fernandez-Barandiaran
  */
 public class ThreadPooledWebServer implements Runnable {
-    private static final Logger logger = LogManager.getLogger(ThreadPooledWebServer.class.getName());
+    private static final Logger logger = LoggerFactory.getLogger(ThreadPooledWebServer.class);
     private final ServerSettings  serverSettings;
     private final int             serverPort;
     private ServerSocket    serverSocket  = null;

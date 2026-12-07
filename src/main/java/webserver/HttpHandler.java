@@ -10,9 +10,8 @@ import java.io.Writer;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
-
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Manages the HTTP request and response lifecycle for a client connection.
@@ -21,7 +20,7 @@ import org.apache.logging.log4j.Logger;
  */
 public class HttpHandler {
 
-    private static final Logger logger = LogManager.getLogger(HttpHandler.class.getName());
+    private static final Logger logger = LoggerFactory.getLogger(HttpHandler.class);
     private final ServerSettings serverSettings;
     private final Socket clientSocket;
 

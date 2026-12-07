@@ -3,8 +3,8 @@ package webserver;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Manages the configuration settings of the web server and handles
@@ -69,7 +69,7 @@ public class ServerSettings {
     public static final String HTTP_STR_NOT_IMPLEMENTED = "501 Not Implemented";
     
     private static final String GETPROPERTY_MESSAGE = "getProperty: ";
-    private static final Logger logger = LogManager.getLogger(ServerSettings.class.getName());
+    private static final Logger logger = LoggerFactory.getLogger(ServerSettings.class);
 
     private int serverPort = SERVER_PORT_DEFAULT;
     private String documentRoot = DOCUMENT_ROOT_DEFAULT;
