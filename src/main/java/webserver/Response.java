@@ -14,6 +14,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,8 +35,9 @@ public class Response {
     private static final String CRLF = "\r\n";
     private static final String INDEX_FILE = "index.html";
     private static final String CONTENT_TYPE_TEXT = "Content-Type";
-    private static final String CONNECTION_TEXT = "Connection";
     private static final String CONTENT_LENGTH_TEXT = "Content-Length";
+    private static final String CONNECTION_TEXT = "Connection";
+    private static final String DATE_TEXT = "Date";
     private static final String TEXT_HTML_TYPE_TEXT = "text/html";
     private static final Logger logger = LoggerFactory.getLogger(Response.class);
     private static final Map<String,String> mapMime;
@@ -185,6 +189,18 @@ public class Response {
     }
 
     /**
+     * Generates the current date and time formatted as an HTTP {@code Date} header
+     * in GMT/UTC according to the RFC 1123 standard.
+     *
+     * @return the formatted HTTP {@code Date} header string
+     *         (e.g., {@code "Date: Fri, 11 Dec 2026 21:24:28 GMT"})
+     */
+    private String getHttpDate() {
+        // Get the current time in UTC/GMT and format it according to the HTTP standard (RFC 1123)
+        return DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC));
+    }
+
+    /**
      * Writes a response indicating that the requested HTTP version is not supported or implemented.
      *
      * @param writer      buffer for the response
@@ -234,6 +250,7 @@ public class Response {
         logger.trace("Directory Listing buffer: {}", buffer);
         logger.trace("Directory Listing length: {}", body.length);
         writeStatusLineOK(writer, httpVersion);
+        addResponseHeader(DATE_TEXT, getHttpDate());
         addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT + "; charset=UTF-8");
         addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(body.length));
         addResponseHeader(CONNECTION_TEXT, "close");
@@ -262,6 +279,7 @@ public class Response {
     private void writeFileOKResponse(Writer writer, String httpVersion, String method, OutputStream output, File f) throws IOException {
         logger.trace("Serving: {}", f.getName());
         writeStatusLineOK(writer, httpVersion);
+        addResponseHeader(DATE_TEXT, getHttpDate());
         addResponseHeader(CONTENT_TYPE_TEXT, getMimeTypeByExtension(f));
         addResponseHeader(CONTENT_LENGTH_TEXT, Long.toString(f.length()));
         addResponseHeader(CONNECTION_TEXT, "close");
@@ -391,6 +409,7 @@ public class Response {
         // Headers are written directly, not through headersResponse, so nothing left over from a
         // partially written response can end up in the error response
         writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF);
+        addResponseHeader(DATE_TEXT, getHttpDate());
         if (!body.isEmpty()) {
             writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
         }
@@ -791,6 +810,7 @@ public class Response {
         String httpVersionFilled = (httpVersion == null || httpVersion.isEmpty()) ? "1.1" : httpVersion;
 
         writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
+        addResponseHeader(DATE_TEXT, getHttpDate());
         writer.append("Location: ").append(location).append(CRLF);
         writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
         writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
