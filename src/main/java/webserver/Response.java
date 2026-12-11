@@ -235,8 +235,8 @@ public class Response {
         logger.trace("Directory Listing length: {}", body.length);
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT + "; charset=UTF-8");
-        addResponseHeader(CONNECTION_TEXT, "close");
         addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(body.length));
+        addResponseHeader(CONNECTION_TEXT, "close");
         writer.append(getResponseHeaders());
         logger.trace("Response Headers: {}", getResponseHeaders());
         writer.append(CRLF);
@@ -263,8 +263,8 @@ public class Response {
         logger.trace("Serving: {}", f.getName());
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(CONTENT_TYPE_TEXT, getMimeTypeByExtension(f));
-        addResponseHeader(CONNECTION_TEXT, "close");
         addResponseHeader(CONTENT_LENGTH_TEXT, Long.toString(f.length()));
+        addResponseHeader(CONNECTION_TEXT, "close");
         writer.append(getResponseHeaders());
         logger.trace("Response Headers: {}", getResponseHeaders());
         writer.append(CRLF);
@@ -394,8 +394,8 @@ public class Response {
         if (!body.isEmpty()) {
             writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
         }
-        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
         writer.append(CONTENT_LENGTH_TEXT).append(": ").append(Integer.toString(body.length())).append(CRLF);
+        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
         writer.append(CRLF);
         if (!headRequest) {  // The response to a HEAD request has the headers only
             writer.append(body);
@@ -792,8 +792,8 @@ public class Response {
 
         writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
         writer.append("Location: ").append(location).append(CRLF);
-        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
         writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
+        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
         writer.append(CRLF);
         writer.flush();
         logger.info("{} -> 301 Moved Permanently ({})", request.getRequestLine(), location);
