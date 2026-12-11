@@ -34,10 +34,12 @@ public class Response {
     private static final int REQUEST_LINE_ACCEPTED_MATCH_GROUP_HTTP_VERSION = 3;
     private static final String CRLF = "\r\n";
     private static final String INDEX_FILE = "index.html";
+    private static final String SERVER_NAME = "JavaWebServer";
+    private static final String DATE_TEXT = "Date";
+    private static final String SERVER_TEXT = "Server";
     private static final String CONTENT_TYPE_TEXT = "Content-Type";
     private static final String CONTENT_LENGTH_TEXT = "Content-Length";
     private static final String CONNECTION_TEXT = "Connection";
-    private static final String DATE_TEXT = "Date";
     private static final String TEXT_HTML_TYPE_TEXT = "text/html";
     private static final Logger logger = LoggerFactory.getLogger(Response.class);
     private static final Map<String,String> mapMime;
@@ -251,6 +253,7 @@ public class Response {
         logger.trace("Directory Listing length: {}", body.length);
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(DATE_TEXT, getHttpDate());
+        addResponseHeader(SERVER_TEXT, SERVER_NAME);
         addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT + "; charset=UTF-8");
         addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(body.length));
         addResponseHeader(CONNECTION_TEXT, "close");
@@ -280,6 +283,7 @@ public class Response {
         logger.trace("Serving: {}", f.getName());
         writeStatusLineOK(writer, httpVersion);
         addResponseHeader(DATE_TEXT, getHttpDate());
+        addResponseHeader(SERVER_TEXT, SERVER_NAME);
         addResponseHeader(CONTENT_TYPE_TEXT, getMimeTypeByExtension(f));
         addResponseHeader(CONTENT_LENGTH_TEXT, Long.toString(f.length()));
         addResponseHeader(CONNECTION_TEXT, "close");
@@ -410,6 +414,7 @@ public class Response {
         // partially written response can end up in the error response
         writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF);
         addResponseHeader(DATE_TEXT, getHttpDate());
+        addResponseHeader(SERVER_TEXT, SERVER_NAME);
         if (!body.isEmpty()) {
             writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
         }
@@ -811,6 +816,7 @@ public class Response {
 
         writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
         addResponseHeader(DATE_TEXT, getHttpDate());
+        addResponseHeader(SERVER_TEXT, SERVER_NAME);
         writer.append("Location: ").append(location).append(CRLF);
         writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
         writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
