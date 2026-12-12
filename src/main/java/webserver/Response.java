@@ -10,46 +10,58 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Manages HTTP responses, handling request routing to static files or directory listings,
- * and generating appropriate HTTP success, redirect, or error responses.
+ * and generating appropriate HTTP success, redirect, or error responses using the HTTP version
+ * from the incoming request.
  *
  * @author Alfonso Fernandez-Barandiaran
  */
 public class Response {
-    
-    private static final Pattern REQUEST_LINE_ACCEPTED = Pattern.compile("(GET|HEAD) ([^ ]+) HTTP/(\\d\\.\\d)");
+
+    private static final Pattern REQUEST_LINE_ACCEPTED =
+            Pattern.compile("(GET|HEAD) ([^ ]+) HTTP/(\\d\\.\\d)");
     private static final int REQUEST_LINE_ACCEPTED_MATCH_GROUP_METHOD = 1;
     private static final int REQUEST_LINE_ACCEPTED_MATCH_GROUP_REQUEST_URI = 2;
     private static final int REQUEST_LINE_ACCEPTED_MATCH_GROUP_HTTP_VERSION = 3;
-    private static final String CRLF = "\r\n";
+    private static final String DEFAULT_HTTP_VERSION = "1.1";
     private static final String INDEX_FILE = "index.html";
     private static final String SERVER_NAME = "JavaWebServer";
-    private static final String DATE_TEXT = "Date";
-    private static final String SERVER_TEXT = "Server";
-    private static final String CONTENT_TYPE_TEXT = "Content-Type";
-    private static final String CONTENT_LENGTH_TEXT = "Content-Length";
-    private static final String CONNECTION_TEXT = "Connection";
     private static final String TEXT_HTML_TYPE_TEXT = "text/html";
+    private static final String UNKNOWN_STATUS_PHRASE = "Unknown Status";
     private static final Logger logger = LoggerFactory.getLogger(Response.class);
-    private static final Map<String,String> mapMime;
+    private static final Map<String, String> mapMime;
     private final ServerSettings serverSettings;
     private final Request request;
     private final OutputStream output;
     private final Writer writer;
-    private final StringBuilder headersResponse = new StringBuilder();
     private boolean headRequest = false;  // true while answering a HEAD request: its error responses have no body
-    
+
+    private static final Map<Integer, String> HTTP_STATUS_PHRASES = Map.ofEntries(
+            Map.entry(200, "OK"),
+            Map.entry(301, "Moved Permanently"),
+            Map.entry(400, "Bad Request"),
+            Map.entry(403, "Forbidden"),
+            Map.entry(404, "Not Found"),
+            Map.entry(405, "Method Not Allowed"),
+            Map.entry(408, "Request Timeout"),
+            Map.entry(500, "Internal Server Error"),
+            Map.entry(501, "Not Implemented")
+    );
+
     static {
         mapMime = new ConcurrentHashMap<>();
         mapMime.put("html", TEXT_HTML_TYPE_TEXT);
@@ -75,7 +87,7 @@ public class Response {
     public Response(ServerSettings serverSettings, Request request,
                     OutputStream output, Writer writer) {
         this.serverSettings = serverSettings;
-        this.request = request; 
+        this.request = request;
         this.output = output;
         this.writer = writer;
     }
@@ -83,14 +95,14 @@ public class Response {
     /**
      * Processes the HTTP request, determines whether to serve a file, the index file of a
      * directory ({@code index.html}), a directory listing (only when the directory has no
-     * index file and directory listing is allowed), or handle validation errors/unsupported
-     * versions, and writes the response.
+     * index file and directory listing is allowed), a redirect, or handle validation errors and
+     * unsupported versions, and writes the response using the request's HTTP version.
      *
      * @throws IOException if an input or output exception occurs during response generation
      */
     public void writeResponse() throws IOException {
         Matcher requestLineMatcher = REQUEST_LINE_ACCEPTED.matcher(request.getRequestLine());
-        
+
         if (requestLineMatcher.matches()) {  // Request Line accepted
             String method = requestLineMatcher.group(REQUEST_LINE_ACCEPTED_MATCH_GROUP_METHOD);
             String requestUri = requestLineMatcher.group(REQUEST_LINE_ACCEPTED_MATCH_GROUP_REQUEST_URI);
@@ -98,7 +110,7 @@ public class Response {
             headRequest = "HEAD".equals(method);  // From here on, an error response to a HEAD request has no body
 
             if (!isHttpVersionImplemented(httpVersion)) {  // http version not implemented
-                writeHttpVersionNotImplementedResponse(writer, httpVersion, request);
+                writeHttpVersionNotImplementedResponse(writer, httpVersion);
                 return;
             }
 
@@ -108,30 +120,31 @@ public class Response {
             final String path = percentDecode(rawPath);  // Path with the %xx escapes decoded
             logger.trace("Request path: {}", path);
             if (path.indexOf('\0') >= 0) {  // Null character (it can also come from %00)
-                writePathNotExistResponse(writer, httpVersion, request);
+                writePathNotExistResponse(writer, httpVersion);
                 return;
             }
-                
+
             final File f = fileAndPath(path);
 
             if (isOutsideDocumentRoot(f)) {  // Path traversal: ".." segments leading out of the document root
-                writeForbiddenResponse(writer, httpVersion, request);
+                writeForbiddenResponse(writer, httpVersion);
                 return;
             }
 
             if (!pathExist(f)) {  // Path not exist
-                writePathNotExistResponse(writer, httpVersion, request);
+                writePathNotExistResponse(writer, httpVersion);
                 return;
             }
-                    
+
             if (isHiddenPath(f)) {  // Hidden file or directory, or inside a hidden directory
-                writeFileKOResponse(writer, httpVersion, request);
+                writeFileKOResponse(writer, httpVersion);
                 return;
             }
 
             if (f.isDirectory()) {
                 if (!rawPath.endsWith("/")) {
-                    writeMovedPermanentlyResponse(writer, httpVersion, directoryRedirectLocation(rawPath, query), request);
+                    writeMovedPermanentlyResponse(
+                            writer, httpVersion, directoryRedirectLocation(rawPath, query), request);
                     return;
                 }
                 final File indexFile = new File(f, INDEX_FILE);
@@ -141,213 +154,235 @@ public class Response {
                 } else if (serverSettings.getDirectoryListing()) {  // No index file: serve directory listing
                     writeDirectoryListingResponse(writer, httpVersion, method, output, f, path);
                 } else {  // No index file and directory listing not allowed
-                    writeFileKOResponse(writer, httpVersion, request);
+                    writeFileKOResponse(writer, httpVersion);
                 }
             } else if (fileExists(f)) {  // Serve file
                 writeFileOKResponse(writer, httpVersion, method, output, f);
             } else {  // File not exist
-                writeFileKOResponse(writer, httpVersion, request);
+                writeFileKOResponse(writer, httpVersion);
             }
 
-        } else {     // Request Line not accepted
-            writeNotImplementedResponse(writer, request);
+        } else {  // Request Line not accepted
+            writeNotImplementedResponse(writer);
         }
     }
 
     /**
-     * Writes an HTTP Bad Request (400) error response to the client.
+     * Writes an HTTP Bad Request (400) error response to the client using the default HTTP/1.1
+     * version.
      *
      * @param writer buffer for the response
      * @throws IOException if an input or output exception occurs
      */
     public void writeBadRequestResponse(Writer writer) throws IOException {
-        writeHttpError(writer, "", ServerSettings.HTTP_STR_BAD_REQUEST, ServerSettings.HTTP_STR_BAD_REQUEST);
+        writeHttpError(writer, DEFAULT_HTTP_VERSION, 400);
         writer.flush();
-        logger.info(ServerSettings.HTTP_STR_BAD_REQUEST);
     }
 
     /**
-     * Writes an HTTP Request Timeout (408) error response to the client.
+     * Writes an HTTP Request Timeout (408) error response to the client using the default
+     * HTTP/1.1 version.
      *
      * @param writer buffer for the response
      * @throws IOException if an input or output exception occurs
      */
     public void writeRequestTimeoutResponse(Writer writer) throws IOException {
-        writeHttpError(writer, "", ServerSettings.HTTP_STR_REQUEST_TIMEOUT, ServerSettings.HTTP_STR_REQUEST_TIMEOUT);
+        writeHttpError(writer, DEFAULT_HTTP_VERSION, 408);
         writer.flush();
-        logger.info(ServerSettings.HTTP_STR_REQUEST_TIMEOUT);
     }
 
     /**
-     * Writes an HTTP Internal Server Error (500) response to the client.
+     * Writes an HTTP Internal Server Error (500) response to the client using the default
+     * HTTP/1.1 version.
      *
      * @param writer buffer for the response
      * @throws IOException if an input or output exception occurs
      */
     public void writeServerErrorResponse(Writer writer) throws IOException {
-        writeHttpError(writer, "", ServerSettings.HTTP_STR_SERVER_ERROR, ServerSettings.HTTP_STR_SERVER_ERROR);
+        writeHttpError(writer, DEFAULT_HTTP_VERSION, 500);
         writer.flush();
-        logger.info(ServerSettings.HTTP_STR_SERVER_ERROR);
     }
 
     /**
-     * Generates the current date and time formatted as an HTTP {@code Date} header
-     * in GMT/UTC according to the RFC 1123 standard.
+     * Resolves the HTTP version to use in the response status line, falling back to
+     * {@code "1.1"} if the incoming version string is {@code null} or empty.
      *
-     * @return the formatted HTTP {@code Date} header string
-     *         (e.g., {@code "Date: Fri, 11 Dec 2026 21:24:28 GMT"})
+     * @param httpVersion the HTTP version string from the request, or {@code null}/empty
+     * @return the effective HTTP version string
      */
-    private String getHttpDate() {
-        // Get the current time in UTC/GMT and format it according to the HTTP standard (RFC 1123)
-        return DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC));
+    private String effectiveHttpVersion(String httpVersion) {
+        return (httpVersion == null || httpVersion.isEmpty()) ? DEFAULT_HTTP_VERSION : httpVersion;
     }
 
     /**
-     * Writes a response indicating that the requested HTTP version is not supported or implemented.
+     * Looks up the reason phrase for a given HTTP status code, falling back to
+     * {@code "Unknown Status"} if the code is not registered.
+     *
+     * @param statusCode the HTTP status code
+     * @return the reason phrase associated with {@code statusCode}
+     */
+    private String reasonPhraseFor(int statusCode) {
+        return HTTP_STATUS_PHRASES.getOrDefault(statusCode, UNKNOWN_STATUS_PHRASE);
+    }
+
+    /**
+     * Formats a status code and its reason phrase as {@code "<code> <reason phrase>"}.
+     *
+     * @param statusCode the HTTP status code
+     * @return the formatted status string
+     */
+    private String formatStatus(int statusCode) {
+        return statusCode + " " + reasonPhraseFor(statusCode);
+    }
+
+    /**
+     * Writes a response indicating that the requested HTTP version is not supported or implemented,
+     * preserving the requested HTTP version in the status line.
      *
      * @param writer      buffer for the response
-     * @param httpVersion the unsupported HTTP version string
-     * @param request     the client request object
+     * @param httpVersion the unsupported HTTP version string from the request
      * @throws IOException if an input or output exception occurs
      */
-    private void writeHttpVersionNotImplementedResponse(Writer writer, String httpVersion, Request request)  throws IOException { 
-        writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_NOT_IMPLEMENTED, ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "  (http version " + httpVersion + ")" );
+    private void writeHttpVersionNotImplementedResponse(Writer writer, String httpVersion)
+            throws IOException {
+        writeHttpError(writer, httpVersion, 501);
         writer.flush();
-        logger.info("{} -> {} (http version {})", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_IMPLEMENTED, httpVersion);
     }
 
     /**
-     * Writes a response indicating that the requested path does not exist.
+     * Writes a Bad Request (400) response when the requested path is invalid or its parent path
+     * does not exist, using the request's HTTP version.
      *
      * @param writer      buffer for the response
      * @param httpVersion the HTTP version used in the request
-     * @param request     the client request object
      * @throws IOException if an input or output exception occurs
      */
-    private void writePathNotExistResponse(Writer writer, String httpVersion, Request request)  throws IOException {
-        writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_BAD_REQUEST, ServerSettings.HTTP_STR_BAD_REQUEST);
+    private void writePathNotExistResponse(Writer writer, String httpVersion)
+            throws IOException {
+        writeHttpError(writer, httpVersion, 400);
         writer.flush();
-        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_BAD_REQUEST);
     }
 
     /**
-     * Generates and writes an HTML directory listing response for the specified directory.
-     * The body is always written as UTF-8 and the Content-Length is its length in bytes (not in
-     * characters), whatever the default charset of the platform is. For a HEAD request only the
-     * headers are written.
+     * Generates and writes an HTML directory listing response for the specified directory using the
+     * request's HTTP version. The body is always written as UTF-8 and the {@code Content-Length}
+     * reflects its byte length. For a {@code HEAD} request only the headers are written.
      *
      * @param writer      buffer for the response headers
      * @param httpVersion the HTTP version used in the request
-     * @param method      the HTTP request method (e.g., GET, HEAD)
+     * @param method      the HTTP request method (e.g., {@code GET}, {@code HEAD})
      * @param output      output stream to write the body
      * @param f           the directory file object
      * @param requestUri  the requested URI path used to build the index heading
      * @throws IOException if an input or output exception occurs
      */
-    private void writeDirectoryListingResponse(Writer writer, String httpVersion, String method, OutputStream output,
-                                               File f, String requestUri) throws IOException {
+    private void writeDirectoryListingResponse(Writer writer, String httpVersion, String method,
+                                               OutputStream output, File f, String requestUri)
+            throws IOException {
         final String buffer = buildDirectoryList(f, requestUri);
         final byte[] body = buffer.getBytes(StandardCharsets.UTF_8);
         logger.trace("Directory to listing: {}", f.getName());
         logger.trace("Directory Listing buffer: {}", buffer);
         logger.trace("Directory Listing length: {}", body.length);
-        writeStatusLineOK(writer, httpVersion);
-        addResponseHeader(DATE_TEXT, getHttpDate());
-        addResponseHeader(SERVER_TEXT, SERVER_NAME);
-        addResponseHeader(CONTENT_TYPE_TEXT, TEXT_HTML_TYPE_TEXT + "; charset=UTF-8");
-        addResponseHeader(CONTENT_LENGTH_TEXT, Integer.toString(body.length));
-        addResponseHeader(CONNECTION_TEXT, "close");
-        writer.append(getResponseHeaders());
-        logger.trace("Response Headers: {}", getResponseHeaders());
-        writer.append(CRLF);
-        logger.trace("Response: CRLF");
+
+        int statusCode = 200;
+        String reasonPhrase = reasonPhraseFor(statusCode);
+        String statusText = formatStatus(statusCode);
+        String rawHeaders = new HttpHeadersBuilder()
+                .httpVersion(effectiveHttpVersion(httpVersion))
+                .status(statusCode, reasonPhrase)
+                .dateNow()
+                .header("Server", SERVER_NAME)
+                .contentType("text/html; charset=UTF-8")
+                .contentLength(body.length)
+                .connectionClose(true)
+                .build();
+
+        logger.trace("Response Headers: {}", rawHeaders);
+        writer.append(rawHeaders);
         writer.flush();
         if (method != null && !"HEAD".equals(method)) {
             output.write(body);
             output.flush();
         }
-        logger.info(" {} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_OK);
+        logger.info(" {} -> {}", request.getRequestLine(), statusText);
     }
 
     /**
-     * Writes a successful HTTP 200 OK response containing the requested file content.
+     * Writes a successful HTTP 200 OK response containing the requested file content, using the
+     * request's HTTP version.
      *
      * @param writer      buffer for the response headers
      * @param httpVersion the HTTP version used in the request
-     * @param method      the HTTP request method (e.g., GET, HEAD)
+     * @param method      the HTTP request method (e.g., {@code GET}, {@code HEAD})
      * @param output      output stream to write the file binary body
      * @param f           the file to be served
      * @throws IOException if an input or output exception occurs
      */
-    private void writeFileOKResponse(Writer writer, String httpVersion, String method, OutputStream output, File f) throws IOException {
+    private void writeFileOKResponse(Writer writer, String httpVersion, String method,
+                                     OutputStream output, File f) throws IOException {
         logger.trace("Serving: {}", f.getName());
-        writeStatusLineOK(writer, httpVersion);
-        addResponseHeader(DATE_TEXT, getHttpDate());
-        addResponseHeader(SERVER_TEXT, SERVER_NAME);
-        addResponseHeader(CONTENT_TYPE_TEXT, getMimeTypeByExtension(f));
-        addResponseHeader(CONTENT_LENGTH_TEXT, Long.toString(f.length()));
-        addResponseHeader(CONNECTION_TEXT, "close");
-        writer.append(getResponseHeaders());
-        logger.trace("Response Headers: {}", getResponseHeaders());
-        writer.append(CRLF);
-        logger.trace("Response: CRLF");
+        int statusCode = 200;
+        String reasonPhrase = reasonPhraseFor(statusCode);
+        String statusText = formatStatus(statusCode);
+        String rawHeaders = new HttpHeadersBuilder()
+                .httpVersion(effectiveHttpVersion(httpVersion))
+                .status(statusCode, reasonPhrase)
+                .dateNow()
+                .header("Server", SERVER_NAME)
+                .contentType(getMimeTypeByExtension(f))
+                .contentLength(f.length())
+                .connectionClose(true)
+                .build();
+
+        logger.trace("Response Headers: {}", rawHeaders);
+        writer.append(rawHeaders);
         writer.flush();
         if (method != null && !"HEAD".equals(method)) {
             writeBody(output, f);
         }
         writer.flush();
-        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_OK);
+        logger.info("{} -> {}", request.getRequestLine(), statusText);
     }
 
     /**
-     * Writes an HTTP 404 Not Found error response when the requested file does not exist.
+     * Writes an HTTP 404 Not Found error response when the requested file does not exist or is
+     * hidden, using the request's HTTP version.
      *
      * @param writer      buffer for the response
      * @param httpVersion the HTTP version used in the request
-     * @param request     the client request object
      * @throws IOException if an input or output exception occurs
      */
-    private void writeFileKOResponse(Writer writer, String httpVersion, Request request) throws IOException {
-        writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_NOT_FOUND, ServerSettings.HTTP_STR_NOT_FOUND);
+    private void writeFileKOResponse(Writer writer, String httpVersion)
+            throws IOException {
+        writeHttpError(writer, httpVersion, 404);
         writer.flush();
-        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_FOUND);
     }
 
     /**
-     * Writes an HTTP 403 Forbidden error response, used for path traversal attempts.
+     * Writes an HTTP 403 Forbidden error response, used for path traversal attempts, using the
+     * request's HTTP version.
      *
      * @param writer      buffer for the response
      * @param httpVersion the HTTP version used in the request
-     * @param request     the client request object
      * @throws IOException if an input or output exception occurs
      */
-    private void writeForbiddenResponse(Writer writer, String httpVersion, Request request) throws IOException {
-        writeHttpError(writer, httpVersion, ServerSettings.HTTP_STR_FORBIDDEN, ServerSettings.HTTP_STR_FORBIDDEN);
+    private void writeForbiddenResponse(Writer writer, String httpVersion)
+            throws IOException {
+        writeHttpError(writer, httpVersion, 403);
         writer.flush();
-        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_FORBIDDEN);
     }
 
     /**
-     * Writes an HTTP 501 Not Implemented response for unsupported HTTP methods.
+     * Writes an HTTP 501 Not Implemented response for unsupported or malformed request lines, using
+     * the default HTTP/1.1 version.
      *
      * @param writer  buffer for the response
-     * @param request the client request object
      * @throws IOException if an input or output exception occurs
      */
-    private void writeNotImplementedResponse(Writer writer, Request request) throws IOException {
-        writeHttpError(writer, "", ServerSettings.HTTP_STR_NOT_IMPLEMENTED, ServerSettings.HTTP_STR_NOT_IMPLEMENTED);
+    private void writeNotImplementedResponse(Writer writer) throws IOException {
+        writeHttpError(writer, DEFAULT_HTTP_VERSION, 501);
         writer.flush();
-        logger.info("{} -> {}", request.getRequestLine(), ServerSettings.HTTP_STR_NOT_IMPLEMENTED);
-    }
-
-    /**
-     * Appends an HTTP header key-value pair to the response headers buffer.
-     *
-     * @param header the header name
-     * @param value  the header value
-     */
-    private void addResponseHeader(String header, String value) {
-        headersResponse.append(header).append(": ").append(value).append(CRLF);
     }
 
     /**
@@ -358,8 +393,7 @@ public class Response {
      * @throws IOException if an input or output exception occurs
      */
     private void writeBody(OutputStream os, File f) throws IOException {
-        try (InputStream is = new FileInputStream(f)
-        ) {
+        try (InputStream is = new FileInputStream(f)) {
             byte[] buffer = new byte[serverSettings.getFileBufferSize()];
             while (is.available() > 0) {
                 int read = is.read(buffer);
@@ -369,61 +403,46 @@ public class Response {
     }
 
     /**
-     * Writes the HTTP status line for a successful response (HTTP/x.x 200 OK).
+     * Formats and writes an HTTP error response using the specified HTTP version and status code,
+     * including headers ({@code Content-Type}, {@code Connection}, {@code Content-Length}) and an
+     * HTML body. For a {@code HEAD} request the headers are identical to {@code GET} but the body
+     * is omitted.
      *
      * @param writer      buffer for the response
-     * @param httpVersion the HTTP version string
+     * @param httpVersion the HTTP version string from the request, or {@code null}/empty for default
+     * @param statusCode  the HTTP error status code
      * @throws IOException if an input or output exception occurs
      */
-    private void writeStatusLineOK(Writer writer, String httpVersion) throws IOException {
-        String str = "HTTP/" + httpVersion + ' ' + ServerSettings.HTTP_STR_OK + CRLF;
-        writer.append(str);
-        logger.trace("Response: {}", str);
-    }
-
-    /**
-     * Formats and writes an HTTP error response including status line, headers
-     * (Content-Type, Connection and the real Content-Length) and an HTML body. For a HEAD request
-     * the headers are the same (the Content-Length is that of the body a GET would receive) but
-     * the body is left out.
-     *
-     * @param writer      buffer for the response
-     * @param httpVersion the HTTP version string
-     * @param statusCode  the HTTP status code description
-     * @param bodyText    the text message to display inside the HTML body
-     * @throws IOException if an input or output exception occurs
-     */
-    private void writeHttpError(Writer writer, String httpVersion, String statusCode, String bodyText) throws IOException {
-        String httpVersionFilled;
-        
-        if  (httpVersion == null || httpVersion.isEmpty()) {
-            httpVersionFilled = "1.1";
-        } else {
-            httpVersionFilled = httpVersion;
-        }
+    private void writeHttpError(Writer writer, String httpVersion, int statusCode)
+            throws IOException {
+        String reasonPhrase = reasonPhraseFor(statusCode);
+        String statusText = formatStatus(statusCode);
+        String displayText = escapeHtml(statusText);
 
         // The body is pure ASCII (status text and digits), so its length in characters is its length in bytes
         final StringBuilder body = new StringBuilder();
-        if  (bodyText != null && !bodyText.isEmpty()) {
-            body.append("<html><title></title><body>");
-            body.append("<h1>").append(bodyText).append("</h1>");
-            body.append("</body></html>");
-        }
+        body.append("<html><title>").append(displayText).append("</title><body>");
+        body.append("<h1>").append(displayText).append("</h1>");
+        body.append("</body></html>");
 
-        // Headers are written directly, not through headersResponse, so nothing left over from a
-        // partially written response can end up in the error response
-        writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF);
-        writer.append(DATE_TEXT).append(": ").append(getHttpDate()).append(CRLF);
-        writer.append(SERVER_TEXT).append(": ").append(SERVER_NAME).append(CRLF);
-        if (!body.isEmpty()) {
-            writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
-        }
-        writer.append(CONTENT_LENGTH_TEXT).append(": ").append(Integer.toString(body.length())).append(CRLF);
-        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
-        writer.append(CRLF);
+        String rawHeaders = new HttpHeadersBuilder()
+                .httpVersion(effectiveHttpVersion(httpVersion))
+                .status(statusCode, reasonPhrase)
+                .dateNow()
+                .header("Server", SERVER_NAME)
+                .contentType(TEXT_HTML_TYPE_TEXT)
+                .contentLength(body.toString().getBytes(StandardCharsets.UTF_8).length)
+                .connectionClose(true)
+                .build();
+
+        logger.trace("Response Headers: {}", rawHeaders);
+        writer.append(rawHeaders);
+
         if (!headRequest) {  // The response to a HEAD request has the headers only
             writer.append(body);
         }
+
+        logger.info("{} -> {}", request.getRequestLine(), statusText);
     }
 
     /**
@@ -467,8 +486,8 @@ public class Response {
      */
     private String getStrPath(File file) {
         String absolutePath = file.getAbsolutePath();
-        
-        return absolutePath.substring(0,absolutePath.lastIndexOf(File.separator));
+
+        return absolutePath.substring(0, absolutePath.lastIndexOf(File.separator));
     }
 
     /**
@@ -498,7 +517,7 @@ public class Response {
      * Leading slashes (and backslashes, which browsers treat as slashes) are collapsed into a
      * single {@code '/'}, so the Location can never become a protocol-relative URL such as
      * {@code //host/}, which a browser would follow to another server.
-     *
+     * <p>
      * The path is kept exactly as the client sent it (still percent-encoded) and the query
      * string, if any, is preserved.
      *
@@ -539,7 +558,8 @@ public class Response {
      */
     private boolean isHiddenPath(File f) {
         try {
-            final Path root = new File(serverSettings.getDocumentRoot()).toPath().toAbsolutePath().normalize();
+            final Path root =
+                    new File(serverSettings.getDocumentRoot()).toPath().toAbsolutePath().normalize();
             final Path path = f.toPath().toAbsolutePath().normalize();
             if (!path.startsWith(root)) {
                 return true;  // Outside the document root: never served
@@ -568,7 +588,8 @@ public class Response {
      */
     private boolean isOutsideDocumentRoot(File f) {
         try {
-            final Path root = new File(serverSettings.getDocumentRoot()).toPath().toAbsolutePath().normalize();
+            final Path root =
+                    new File(serverSettings.getDocumentRoot()).toPath().toAbsolutePath().normalize();
             return !f.toPath().toAbsolutePath().normalize().startsWith(root);
         } catch (InvalidPathException e) {
             return false;  // Not representable, so it cannot be traversal: the later checks answer 404
@@ -637,7 +658,8 @@ public class Response {
                 }
             }
             final int codePoint = text.codePointAt(i);
-            final byte[] encoded = new String(Character.toChars(codePoint)).getBytes(StandardCharsets.UTF_8);
+            final byte[] encoded =
+                    new String(Character.toChars(codePoint)).getBytes(StandardCharsets.UTF_8);
             bytes.write(encoded, 0, encoded.length);
             i += Character.charCount(codePoint);
         }
@@ -675,7 +697,8 @@ public class Response {
 
         for (byte b : name.getBytes(StandardCharsets.UTF_8)) {
             final int value = b & 0xFF;
-            if ((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z') || (value >= '0' && value <= '9')
+            if ((value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z')
+                    || (value >= '0' && value <= '9')
                     || value == '-' || value == '.' || value == '_' || value == '~') {
                 encoded.append((char) value);
             } else {
@@ -696,7 +719,7 @@ public class Response {
     private String getMimeTypeByExtension(File f) {
         String fileName = f.getName();
         String extension = fileName.substring(fileName.lastIndexOf('.') + 1);
-        
+
         String mimeType = mapMime.get(extension);
         logger.trace("Extension file: {}", extension);
         logger.trace("Mime type: {}", mimeType);
@@ -709,18 +732,9 @@ public class Response {
     }
 
     /**
-     * Returns the accumulated response headers as a single string.
-     *
-     * @return the response headers string
-     */
-    private String getResponseHeaders() {
-        return headersResponse.toString();
-    }
-
-    /**
      * Builds an HTML string representing the directory listing for the given folder.
      *
-     * @param dir the directory file object
+     * @param dir        the directory file object
      * @param requestUri the requested URI path shown in the index title and heading
      * @return the HTML formatted directory listing string
      */
@@ -728,12 +742,14 @@ public class Response {
         String normalizedUri = (requestUri == null || requestUri.isEmpty())
                 ? "/"
                 : (requestUri.endsWith("/") ? requestUri : requestUri + "/");
-        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter
+        DateTimeFormatter formatter = DateTimeFormatter
                 .ofPattern("yyyy-MM-dd HH:mm")
-                .withZone(java.time.ZoneId.systemDefault());
+                .withZone(ZoneId.systemDefault());
 
         StringBuilder buffer = new StringBuilder();
-        buffer.append("<html>\n<head><title>Index of ").append(escapeHtml(normalizedUri)).append("</title>\n");
+        buffer.append("<html>\n<head><title>Index of ")
+                .append(escapeHtml(normalizedUri))
+                .append("</title>\n");
         buffer.append("<style>\n");
         buffer.append("body { font-family: sans-serif; }\n");
         buffer.append("table { border-collapse: collapse; }\n");
@@ -748,7 +764,7 @@ public class Response {
 
         File[] entries = dir.listFiles();
         if (entries != null) {
-            java.util.Arrays.sort(entries, java.util.Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
+            Arrays.sort(entries, Comparator.comparing(File::getName, String.CASE_INSENSITIVE_ORDER));
             for (File entry : entries) {
                 if (isHiddenEntry(entry)) {
                     continue;
@@ -756,7 +772,7 @@ public class Response {
                 String name = entry.getName();
                 String href = percentEncode(name) + (entry.isDirectory() ? "/" : "");
                 String label = entry.isDirectory() ? name + "/" : name;
-                String lastModified = formatter.format(java.time.Instant.ofEpochMilli(entry.lastModified()));
+                String lastModified = formatter.format(Instant.ofEpochMilli(entry.lastModified()));
                 String size = entry.isDirectory() ? "-" : formatFileSize(entry.length());
 
                 buffer.append("<tr>")
@@ -769,7 +785,7 @@ public class Response {
         }
 
         buffer.append("</tbody>\n</table>\n");
-        buffer.append("<hr><i>").append(formatter.format(java.time.Instant.now())).append("</i>\n");
+        buffer.append("<hr><i>").append(formatter.format(Instant.now())).append("</i>\n");
         buffer.append("</body>\n</html>\n");
 
         return buffer.toString();
@@ -786,7 +802,7 @@ public class Response {
             return bytes + " B";
         }
         double kb = bytes / 1024.0;
-        return String.format(java.util.Locale.ROOT, "%.1f KB", kb);
+        return String.format(Locale.ROOT, "%.1f KB", kb);
     }
 
     /**
@@ -803,7 +819,8 @@ public class Response {
     }
 
     /**
-     * Writes an HTTP 301 Moved Permanently redirect response to normalize directory URLs with a trailing slash.
+     * Writes an HTTP 301 Moved Permanently redirect response to normalize directory URLs with a
+     * trailing slash, using the request's HTTP version.
      *
      * @param writer      buffer for the response
      * @param httpVersion the HTTP version used in the request
@@ -811,17 +828,22 @@ public class Response {
      * @param request     the client request object
      * @throws IOException if an input or output exception occurs
      */
-    private void writeMovedPermanentlyResponse(Writer writer, String httpVersion, String location, Request request) throws IOException {
-        String httpVersionFilled = (httpVersion == null || httpVersion.isEmpty()) ? "1.1" : httpVersion;
+    private void writeMovedPermanentlyResponse(Writer writer, String httpVersion, String location,
+                                               Request request) throws IOException {
+        int statusCode = 301;
+        String reasonPhrase = reasonPhraseFor(statusCode);
+        String rawHeaders = new HttpHeadersBuilder()
+                .httpVersion(effectiveHttpVersion(httpVersion))
+                .status(statusCode, reasonPhrase)
+                .dateNow()
+                .header("Server", SERVER_NAME)
+                .location(location)
+                .contentLength(0)
+                .connectionClose(true)
+                .build();
 
-        writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
-        writer.append(DATE_TEXT).append(": ").append(getHttpDate()).append(CRLF);
-        writer.append(SERVER_TEXT).append(": ").append(SERVER_NAME).append(CRLF);
-        writer.append("Location: ").append(location).append(CRLF);
-        writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
-        writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
-        writer.append(CRLF);
+        writer.append(rawHeaders);
         writer.flush();
-        logger.info("{} -> 301 Moved Permanently ({})", request.getRequestLine(), location);
+        logger.info("{} -> {} ({})", request.getRequestLine(), formatStatus(statusCode), location);
     }
 }

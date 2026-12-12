@@ -47,27 +47,6 @@ public class ServerSettings {
     /** Config file properties names for threads number in Web Server. */
     public static final String N_THREADS_PROP_NAME = "ThreadsNumber";
     
-    /** Status Code 200: OK */
-    public static final String HTTP_STR_OK = "200 OK";
-    
-    /** Status Code 400: Client error - Bad Request */
-    public static final String HTTP_STR_BAD_REQUEST = "400 Bad Request";
-    
-    /** Status Code 403: Client error - Forbidden */
-    public static final String HTTP_STR_FORBIDDEN = "403 Forbidden";
-
-    /** Status Code 404: Client error - Not Found */
-    public static final String HTTP_STR_NOT_FOUND = "404 Not Found";
-    
-    /** Status Code 408: Client error - Request Time-out */
-    public static final String HTTP_STR_REQUEST_TIMEOUT = "408 Request Time-out";
-    
-    /** Status Code 500: Server error - Internal Server Error */
-    public static final String HTTP_STR_SERVER_ERROR = "500 Internal Server Error";
-
-    /** Status Code 501: Server error - Not Implemented */
-    public static final String HTTP_STR_NOT_IMPLEMENTED = "501 Not Implemented";
-    
     private static final String GETPROPERTY_MESSAGE = "getProperty: ";
     private static final Logger logger = LoggerFactory.getLogger(ServerSettings.class);
 

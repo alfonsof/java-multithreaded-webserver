@@ -22,6 +22,15 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class ResponseTest {
 
+    private static final String STATUS_200_OK = "200 OK";
+    private static final String STATUS_301_MOVED_PERMANENTLY = "301 Moved Permanently";
+    private static final String STATUS_400_BAD_REQUEST = "400 Bad Request";
+    private static final String STATUS_403_FORBIDDEN = "403 Forbidden";
+    private static final String STATUS_404_NOT_FOUND = "404 Not Found";
+    private static final String STATUS_408_REQUEST_TIMEOUT = "408 Request Timeout";
+    private static final String STATUS_500_INTERNAL_SERVER_ERROR = "500 Internal Server Error";
+    private static final String STATUS_501_NOT_IMPLEMENTED = "501 Not Implemented";
+
     @TempDir
     Path tempDocRoot;
 
@@ -56,7 +65,7 @@ class ResponseTest {
         String headers = writer.toString();
         String body = outputStream.toString(StandardCharsets.UTF_8);
 
-        assertTrue(headers.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(headers.startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertTrue(headers.contains("Content-Type: text/html\r\n"));
         assertTrue(headers.contains("Content-Length: " + htmlContent.length() + "\r\n"));
         assertTrue(headers.contains("Connection: close\r\n"));
@@ -74,7 +83,7 @@ class ResponseTest {
         String headers = writer.toString();
         String body = outputStream.toString(StandardCharsets.UTF_8);
 
-        assertTrue(headers.startsWith("HTTP/1.0 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(headers.startsWith("HTTP/1.0 " + STATUS_200_OK + "\r\n"));
         assertTrue(headers.contains("Content-Type: text/css\r\n"));
         assertTrue(headers.contains("Content-Length: " + cssContent.length() + "\r\n"));
         assertEquals("", body);
@@ -92,7 +101,8 @@ class ResponseTest {
 
         String headers = writer.toString();
         String body = outputStream.toString(StandardCharsets.UTF_8);
-        assertTrue(headers.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+
+        assertTrue(headers.startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertTrue(headers.contains("Content-Type: text/html; charset=UTF-8\r\n"));
         assertTrue(headers.contains("Content-Length: " + outputStream.size() + "\r\n"));
         assertTrue(body.contains("<title>Index of /docs/</title>"));
@@ -112,7 +122,7 @@ class ResponseTest {
         response.writeResponse();
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_FOUND + "\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_404_NOT_FOUND + "\r\n"));
     }
 
     @Test
@@ -122,8 +132,8 @@ class ResponseTest {
         response.writeResponse();
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_FOUND + "\r\n"));
-        assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_NOT_FOUND + "</h1>"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_404_NOT_FOUND + "\r\n"));
+        assertTrue(output.contains("<h1>" + STATUS_404_NOT_FOUND + "</h1>"));
     }
 
     @Test
@@ -133,7 +143,7 @@ class ResponseTest {
         response.writeResponse();
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_BAD_REQUEST + "\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_400_BAD_REQUEST + "\r\n"));
     }
 
     @Test
@@ -143,8 +153,8 @@ class ResponseTest {
         response.writeResponse();
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/2.0 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
-        assertTrue(output.contains("(http version 2.0)"));
+        assertTrue(output.startsWith("HTTP/2.0 " + STATUS_501_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(output.contains("<h1>" + STATUS_501_NOT_IMPLEMENTED + "</h1>"));
     }
 
     @Test
@@ -154,7 +164,7 @@ class ResponseTest {
         response.writeResponse();
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_501_NOT_IMPLEMENTED + "\r\n"));
     }
 
     @Test
@@ -165,7 +175,7 @@ class ResponseTest {
         response.writeResponse();
 
         String headers = writer.toString();
-        assertTrue(headers.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(headers.startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertTrue(headers.contains("Content-Type: \r\n"));
     }
 
@@ -177,19 +187,19 @@ class ResponseTest {
         Files.writeString(tempDocRoot.resolve("secret.txt"), "secret content", StandardCharsets.UTF_8);
 
         String[] requestLines = {
-            "GET /../secret.txt HTTP/1.1",
-            "GET /%2e%2e/secret.txt HTTP/1.1",
-            "GET /..%2fsecret.txt HTTP/1.1",
-            "GET /%2E%2E%2Fsecret.txt HTTP/1.1",
-            "GET /docs/../../secret.txt HTTP/1.1",
-            "GET /.. HTTP/1.1"
+                "GET /../secret.txt HTTP/1.1",
+                "GET /%2e%2e/secret.txt HTTP/1.1",
+                "GET /..%2fsecret.txt HTTP/1.1",
+                "GET /%2E%2E%2Fsecret.txt HTTP/1.1",
+                "GET /docs/../../secret.txt HTTP/1.1",
+                "GET /.. HTTP/1.1"
         };
         for (String requestLine : requestLines) {
             String[] result = respond(requestLine);
 
-            assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_FORBIDDEN + "\r\n"), requestLine);
+            assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_403_FORBIDDEN + "\r\n"), requestLine);
             assertTrue(result[0].contains("Content-Type: text/html\r\n"), requestLine);
-            assertTrue(result[0].contains("<h1>" + ServerSettings.HTTP_STR_FORBIDDEN + "</h1>"), requestLine);
+            assertTrue(result[0].contains("<h1>" + STATUS_403_FORBIDDEN + "</h1>"), requestLine);
             assertFalse(result[0].contains("secret content"), requestLine);
             assertEquals("", result[1], requestLine);
         }
@@ -202,7 +212,7 @@ class ResponseTest {
 
         String[] result = respond("GET /docs/../page.html HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertEquals("page", result[1]);
     }
 
@@ -212,7 +222,7 @@ class ResponseTest {
 
         String[] result = respond("GET /a..b.txt HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertEquals("dots", result[1]);
     }
 
@@ -221,12 +231,12 @@ class ResponseTest {
         response.writeBadRequestResponse(writer);
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_BAD_REQUEST + "\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_400_BAD_REQUEST + "\r\n"));
         assertTrue(output.contains("Content-Type: text/html\r\n"));
         assertTrue(output.contains("Connection: close\r\n"));
         assertTrue(output.contains("Content-Length: "));
         assertTrue(output.contains("\r\n\r\n<html>"));
-        assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_BAD_REQUEST + "</h1>"));
+        assertTrue(output.contains("<h1>" + STATUS_400_BAD_REQUEST + "</h1>"));
     }
 
     @Test
@@ -234,12 +244,12 @@ class ResponseTest {
         response.writeRequestTimeoutResponse(writer);
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_REQUEST_TIMEOUT + "\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_408_REQUEST_TIMEOUT + "\r\n"));
         assertTrue(output.contains("Content-Type: text/html\r\n"));
         assertTrue(output.contains("Connection: close\r\n"));
         assertTrue(output.contains("Content-Length: "));
         assertTrue(output.contains("\r\n\r\n<html>"));
-        assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_REQUEST_TIMEOUT + "</h1>"));
+        assertTrue(output.contains("<h1>" + STATUS_408_REQUEST_TIMEOUT + "</h1>"));
     }
 
     @Test
@@ -247,12 +257,12 @@ class ResponseTest {
         response.writeServerErrorResponse(writer);
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_SERVER_ERROR + "\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_500_INTERNAL_SERVER_ERROR + "\r\n"));
         assertTrue(output.contains("Content-Type: text/html\r\n"));
         assertTrue(output.contains("Connection: close\r\n"));
         assertTrue(output.contains("Content-Length: "));
         assertTrue(output.contains("\r\n\r\n<html>"));
-        assertTrue(output.contains("<h1>" + ServerSettings.HTTP_STR_SERVER_ERROR + "</h1>"));
+        assertTrue(output.contains("<h1>" + STATUS_500_INTERNAL_SERVER_ERROR + "</h1>"));
     }
 
     @Test
@@ -263,15 +273,13 @@ class ResponseTest {
         response.writeResponse();
 
         String output = writer.toString();
-        assertTrue(output.startsWith("HTTP/1.1 301 Moved Permanently\r\n"));
+        assertTrue(output.startsWith("HTTP/1.1 " + STATUS_301_MOVED_PERMANENTLY + "\r\n"));
         assertTrue(output.contains("Location: /test-files/\r\n"));
         assertTrue(output.contains("Connection: close\r\n"));
         assertTrue(output.contains("Content-Length: 0\r\n"));
         assertTrue(output.endsWith("\r\n\r\n"));
         assertEquals("", outputStream.toString(StandardCharsets.UTF_8));
     }
-
-    // ---------------------------------------------------------------- index.html
 
     @Test
     void writeResponse_DirectoryWithIndexHtmlAndListingEnabled_ServesIndexInsteadOfListing() throws IOException {
@@ -281,7 +289,7 @@ class ResponseTest {
 
         String[] result = respond("GET /site/ HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertTrue(result[0].contains("Content-Type: text/html\r\n"));
         assertEquals("<h1>Home</h1>", result[1]);
     }
@@ -293,11 +301,9 @@ class ResponseTest {
 
         String[] result = respond("GET /site/ HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertEquals("<h1>Home</h1>", result[1]);
     }
-
-    // ---------------------------------------------------------------- query string and %xx escapes
 
     @Test
     void writeResponse_QueryStringAndFragment_AreIgnored() throws IOException {
@@ -316,9 +322,9 @@ class ResponseTest {
         String[] spaced = respond("GET /my%20file.txt?download=1 HTTP/1.1");
         String[] accent = respond("GET /caf%C3%A9.txt HTTP/1.1");
 
-        assertTrue(spaced[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(spaced[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertEquals("spaced", spaced[1]);
-        assertTrue(accent[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(accent[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertEquals("coffee", accent[1]);
     }
 
@@ -328,7 +334,7 @@ class ResponseTest {
 
         assertEquals("plus", respond("GET /a+b.txt HTTP/1.1")[1]);
         assertEquals("plus", respond("GET /a%2Bb.txt HTTP/1.1")[1]);
-        assertTrue(respond("GET /a%20b.txt HTTP/1.1")[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_FOUND));
+        assertTrue(respond("GET /a%20b.txt HTTP/1.1")[0].startsWith("HTTP/1.1 " + STATUS_404_NOT_FOUND));
     }
 
     @Test
@@ -336,7 +342,7 @@ class ResponseTest {
         for (String uri : new String[] {"/%zz", "/50%", "/a%4", "/%FF"}) {
             String[] result = respond("GET " + uri + " HTTP/1.1");
 
-            assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_FOUND + "\r\n"), uri);
+            assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_404_NOT_FOUND + "\r\n"), uri);
         }
     }
 
@@ -346,10 +352,8 @@ class ResponseTest {
 
         String[] result = respond("GET /index.html%00.png HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_BAD_REQUEST + "\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_400_BAD_REQUEST + "\r\n"));
     }
-
-    // ---------------------------------------------------------------- redirects
 
     @Test
     void writeResponse_RedirectKeepsTheQueryString() throws IOException {
@@ -357,7 +361,7 @@ class ResponseTest {
 
         String[] result = respond("GET /test-files?x=1 HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 301 Moved Permanently\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_301_MOVED_PERMANENTLY + "\r\n"));
         assertTrue(result[0].contains("Location: /test-files/?x=1\r\n"));
     }
 
@@ -377,7 +381,7 @@ class ResponseTest {
         for (String uri : new String[] {"//test-files", "///test-files"}) {
             String[] result = respond("GET " + uri + " HTTP/1.1");
 
-            assertTrue(result[0].startsWith("HTTP/1.1 301 Moved Permanently\r\n"), uri);
+            assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_301_MOVED_PERMANENTLY + "\r\n"), uri);
             assertTrue(result[0].contains("Location: /test-files/\r\n"), uri);
         }
     }
@@ -386,11 +390,9 @@ class ResponseTest {
     void writeResponse_EmptyPathWithQuery_RedirectsToRootNotToDoubleSlash() throws IOException {
         String[] result = respond("GET ?x=1 HTTP/1.1");
 
-        assertTrue(result[0].startsWith("HTTP/1.1 301 Moved Permanently\r\n"));
+        assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_301_MOVED_PERMANENTLY + "\r\n"));
         assertTrue(result[0].contains("Location: /?x=1\r\n"));
     }
-
-    // ---------------------------------------------------------------- hidden files and directories
 
     @Test
     void writeResponse_HiddenFilesAndDirectories_Write404NotFound() throws IOException {
@@ -406,7 +408,7 @@ class ResponseTest {
             for (String method : new String[] {"GET", "HEAD"}) {
                 String[] result = respond(method + " " + uri + " HTTP/1.1");
 
-                assertTrue(result[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_FOUND + "\r\n"), method + " " + uri);
+                assertTrue(result[0].startsWith("HTTP/1.1 " + STATUS_404_NOT_FOUND + "\r\n"), method + " " + uri);
                 assertFalse(result[0].contains("SECRET"), uri);
                 assertFalse(result[0].contains("[core]"), uri);
             }
@@ -426,8 +428,6 @@ class ResponseTest {
         assertFalse(result[1].contains(".hidden.txt"));
         assertFalse(result[1].contains(".git"));
     }
-
-    // ---------------------------------------------------------------- directory listing details
 
     @Test
     void writeResponse_DirectoryListing_EncodesLinksAndEscapesNames() throws IOException {
@@ -459,7 +459,7 @@ class ResponseTest {
         int bytes = result[1].getBytes(StandardCharsets.UTF_8).length;
         assertTrue(result[1].contains("caf\u00e9.txt"));
         assertTrue(result[1].contains("\u65e5\u672c\u8a9e.txt"));
-        assertTrue(bytes > result[1].length());  // there are multi-byte characters
+        assertTrue(bytes > result[1].length());
         assertTrue(result[0].contains("Content-Length: " + bytes + "\r\n"));
     }
 
@@ -472,29 +472,26 @@ class ResponseTest {
         String[] get = respond("GET /docs/ HTTP/1.1");
         String[] head = respond("HEAD /docs/ HTTP/1.1");
 
-        assertTrue(head[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_OK + "\r\n"));
+        assertTrue(head[0].startsWith("HTTP/1.1 " + STATUS_200_OK + "\r\n"));
         assertEquals("", head[1]);
         assertEquals(headerValue(get[0], "Content-Length"), headerValue(head[0], "Content-Length"));
         assertEquals(headerValue(get[0], "Content-Type"), headerValue(head[0], "Content-Type"));
     }
 
-    // ---------------------------------------------------------------- HEAD requests ending in an error
-
     @Test
     void writeResponse_HeadRequestEndingInError_WritesSameHeadersAsGetWithoutBody() throws IOException {
-        // The document root is a sub-directory, so there is room outside it for the traversal case
         Path docRoot = Files.createDirectory(tempDocRoot.resolve("www"));
         Files.createDirectory(docRoot.resolve("privateDir"));
         Files.writeString(docRoot.resolve(".env"), "SECRET", StandardCharsets.UTF_8);
         when(serverSettings.getDocumentRoot()).thenReturn(docRoot.toString());
 
         String[][] cases = {
-            {"/missing.html", ServerSettings.HTTP_STR_NOT_FOUND},
-            {"/privateDir/", ServerSettings.HTTP_STR_NOT_FOUND},
-            {"/.env", ServerSettings.HTTP_STR_NOT_FOUND},
-            {"/nonexistent-folder/file.html", ServerSettings.HTTP_STR_BAD_REQUEST},
-            {"/index.html%00.png", ServerSettings.HTTP_STR_BAD_REQUEST},
-            {"/../secret.txt", ServerSettings.HTTP_STR_FORBIDDEN}
+                {"/missing.html", STATUS_404_NOT_FOUND},
+                {"/privateDir/", STATUS_404_NOT_FOUND},
+                {"/.env", STATUS_404_NOT_FOUND},
+                {"/nonexistent-folder/file.html", STATUS_400_BAD_REQUEST},
+                {"/index.html%00.png", STATUS_400_BAD_REQUEST},
+                {"/../secret.txt", STATUS_403_FORBIDDEN}
         };
         for (String[] c : cases) {
             String uri = c[0];
@@ -503,9 +500,9 @@ class ResponseTest {
             String[] head = respond("HEAD " + uri + " HTTP/1.1");
 
             assertTrue(get[0].startsWith("HTTP/1.1 " + status + "\r\n"), uri);
-            assertTrue(get[0].contains("<h1>" + status + "</h1>"), uri);  // GET keeps its body
+            assertTrue(get[0].contains("<h1>" + status + "</h1>"), uri);
             assertTrue(head[0].startsWith("HTTP/1.1 " + status + "\r\n"), uri);
-            assertTrue(head[0].endsWith("\r\n\r\n"), uri);                // HEAD: headers only
+            assertTrue(head[0].endsWith("\r\n\r\n"), uri);
             assertFalse(head[0].contains("<html>"), uri);
             assertEquals("", head[1], uri);
             assertEquals(headerValue(get[0], "Content-Length"), headerValue(head[0], "Content-Length"), uri);
@@ -520,8 +517,8 @@ class ResponseTest {
         String[] get = respond("GET /index.html HTTP/2.0");
         String[] head = respond("HEAD /index.html HTTP/2.0");
 
-        assertTrue(get[0].startsWith("HTTP/2.0 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
-        assertTrue(head[0].startsWith("HTTP/2.0 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(get[0].startsWith("HTTP/2.0 " + STATUS_501_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(head[0].startsWith("HTTP/2.0 " + STATUS_501_NOT_IMPLEMENTED + "\r\n"));
         assertTrue(head[0].endsWith("\r\n\r\n"));
         assertFalse(head[0].contains("<html>"));
         assertEquals(headerValue(get[0], "Content-Length"), headerValue(head[0], "Content-Length"));
@@ -532,12 +529,32 @@ class ResponseTest {
         String[] post = respond("POST /index.html HTTP/1.1");
         String[] get = respond("GET /missing.html HTTP/1.1");
 
-        assertTrue(post[0].startsWith("HTTP/1.1 " + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "\r\n"));
-        assertTrue(post[0].contains("<h1>" + ServerSettings.HTTP_STR_NOT_IMPLEMENTED + "</h1>"));
-        assertTrue(get[0].contains("<h1>" + ServerSettings.HTTP_STR_NOT_FOUND + "</h1>"));
+        assertTrue(post[0].startsWith("HTTP/1.1 " + STATUS_501_NOT_IMPLEMENTED + "\r\n"));
+        assertTrue(post[0].contains("<h1>" + STATUS_501_NOT_IMPLEMENTED + "</h1>"));
+        assertTrue(get[0].contains("<h1>" + STATUS_404_NOT_FOUND + "</h1>"));
     }
 
-    // ---------------------------------------------------------------- helpers
+    @Test
+    void writeResponse_Http10Request_UsesHttp10InResponseStatusLine() throws IOException {
+        Files.writeString(tempDocRoot.resolve("hello.txt"), "hi", StandardCharsets.UTF_8);
+
+        String[] ok = respond("GET /hello.txt HTTP/1.0");
+        String[] notFound = respond("GET /missing.txt HTTP/1.0");
+
+        assertTrue(ok[0].startsWith("HTTP/1.0 " + STATUS_200_OK + "\r\n"));
+        assertEquals("hi", ok[1]);
+        assertTrue(notFound[0].startsWith("HTTP/1.0 " + STATUS_404_NOT_FOUND + "\r\n"));
+    }
+
+    @Test
+    void writeResponse_Http10Redirect_UsesHttp10InResponseStatusLine() throws IOException {
+        Files.createDirectory(tempDocRoot.resolve("folder"));
+
+        String[] redirect = respond("GET /folder HTTP/1.0");
+
+        assertTrue(redirect[0].startsWith("HTTP/1.0 " + STATUS_301_MOVED_PERMANENTLY + "\r\n"));
+        assertTrue(redirect[0].contains("Location: /folder/\r\n"));
+    }
 
     /**
      * Sends a request line through a fresh {@link Response}.
@@ -556,7 +573,13 @@ class ResponseTest {
         return new String[] {localWriter.toString(), localOutput.toString(StandardCharsets.UTF_8)};
     }
 
-    /** Returns the value of a header in a raw response head, or {@code null} if it is not there. */
+    /**
+     * Returns the value of a header in a raw response head, or {@code null} if it is not there.
+     *
+     * @param headers the raw HTTP response header block
+     * @param name    the header field name to look up
+     * @return the header value, or {@code null} if absent
+     */
     private static String headerValue(String headers, String name) {
         for (String line : headers.split("\r\n")) {
             if (line.startsWith(name + ": ")) {
