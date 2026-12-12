@@ -413,8 +413,8 @@ public class Response {
         // Headers are written directly, not through headersResponse, so nothing left over from a
         // partially written response can end up in the error response
         writer.append("HTTP/").append(httpVersionFilled).append(" ").append(statusCode).append(CRLF);
-        addResponseHeader(DATE_TEXT, getHttpDate());
-        addResponseHeader(SERVER_TEXT, SERVER_NAME);
+        writer.append(DATE_TEXT).append(": ").append(getHttpDate()).append(CRLF);
+        writer.append(SERVER_TEXT).append(": ").append(SERVER_NAME).append(CRLF);
         if (!body.isEmpty()) {
             writer.append(CONTENT_TYPE_TEXT).append(": ").append(TEXT_HTML_TYPE_TEXT).append(CRLF);
         }
@@ -815,8 +815,8 @@ public class Response {
         String httpVersionFilled = (httpVersion == null || httpVersion.isEmpty()) ? "1.1" : httpVersion;
 
         writer.append("HTTP/").append(httpVersionFilled).append(" 301 Moved Permanently").append(CRLF);
-        addResponseHeader(DATE_TEXT, getHttpDate());
-        addResponseHeader(SERVER_TEXT, SERVER_NAME);
+        writer.append(DATE_TEXT).append(": ").append(getHttpDate()).append(CRLF);
+        writer.append(SERVER_TEXT).append(": ").append(SERVER_NAME).append(CRLF);
         writer.append("Location: ").append(location).append(CRLF);
         writer.append(CONTENT_LENGTH_TEXT).append(": 0").append(CRLF);
         writer.append(CONNECTION_TEXT).append(": close").append(CRLF);
