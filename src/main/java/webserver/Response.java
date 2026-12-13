@@ -225,44 +225,6 @@ public class Response {
     }
 
     /**
-     * Writes a successful HTTP 200 OK response containing the requested file content, using the
-     * request's HTTP version.
-     *
-     * @param writer      buffer for the response headers
-     * @param httpVersion the HTTP version used in the request
-     * @param method      the HTTP request method (e.g., {@code GET}, {@code HEAD})
-     * @param output      output stream to write the file binary body
-     * @param f           the file to be served
-     * @throws IOException if an input or output exception occurs
-     */
-    private void writeFileOKResponse(Writer writer, String httpVersion, String method,
-                                     OutputStream output, File f) throws IOException {
-        logger.trace("Serving: {}", f.getName());
-        int statusCode = 200;
-        String reasonPhrase = reasonPhraseFor(statusCode);
-        String statusText = formatStatus(statusCode);
-        String rawHeaders = new HttpHeadersBuilder()
-                .httpVersion(effectiveHttpVersion(httpVersion))
-                .status(statusCode, reasonPhrase)
-                .dateNow()
-                .header("Server", SERVER_NAME)
-                .contentType(getMimeTypeByExtension(f))
-                .contentLength(f.length())
-                .connectionClose(true)
-                .build();
-
-        logger.trace("Response Headers: {}", rawHeaders);
-        writer.append(rawHeaders);
-        writer.flush();
-        if (method != null && !"HEAD".equals(method)) {
-            writeBody(output, f);
-            output.flush();
-        }
-
-        logger.info("{} -> {}", request.getRequestLine(), statusText);
-    }
-
-    /**
      * Generates and writes an HTML directory listing response for the specified directory using the
      * request's HTTP version. The body is always written as UTF-8 and {@code Content-Length}
      * reflects its byte length. For a {@code HEAD} request, only the headers are written.
@@ -306,6 +268,44 @@ public class Response {
             output.flush();
         }
         logger.info(" {} -> {}", request.getRequestLine(), statusText);
+    }
+
+    /**
+     * Writes a successful HTTP 200 OK response containing the requested file content, using the
+     * request's HTTP version.
+     *
+     * @param writer      buffer for the response headers
+     * @param httpVersion the HTTP version used in the request
+     * @param method      the HTTP request method (e.g., {@code GET}, {@code HEAD})
+     * @param output      output stream to write the file binary body
+     * @param f           the file to be served
+     * @throws IOException if an input or output exception occurs
+     */
+    private void writeFileOKResponse(Writer writer, String httpVersion, String method,
+                                     OutputStream output, File f) throws IOException {
+        logger.trace("Serving: {}", f.getName());
+        int statusCode = 200;
+        String reasonPhrase = reasonPhraseFor(statusCode);
+        String statusText = formatStatus(statusCode);
+        String rawHeaders = new HttpHeadersBuilder()
+                .httpVersion(effectiveHttpVersion(httpVersion))
+                .status(statusCode, reasonPhrase)
+                .dateNow()
+                .header("Server", SERVER_NAME)
+                .contentType(getMimeTypeByExtension(f))
+                .contentLength(f.length())
+                .connectionClose(true)
+                .build();
+
+        logger.trace("Response Headers: {}", rawHeaders);
+        writer.append(rawHeaders);
+        writer.flush();
+        if (method != null && !"HEAD".equals(method)) {
+            writeBody(output, f);
+            output.flush();
+        }
+
+        logger.info("{} -> {}", request.getRequestLine(), statusText);
     }
 
     /**
