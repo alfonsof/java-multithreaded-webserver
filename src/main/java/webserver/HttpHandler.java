@@ -58,15 +58,18 @@ public class HttpHandler {
                     logger.trace("handleConnection - writeResponse");
                     response.writeResponse();
                 } else { // Wrong message in read()
-                    logger.trace("handleConnection - BadRequest");
-                    response.writeBadRequestResponse(writer);
+                    logger.trace("handleConnection - Bad Request Response");
+                    // Bad Request Response
+                    response.writeErrorResponse(writer, Response.DEFAULT_HTTP_VERSION, 400);
                 }
             } catch (SocketTimeoutException e) {
-                logger.trace("handleConnection - SocketTimeoutException: ", e);
-                response.writeRequestTimeoutResponse(writer);
+                logger.trace("handleConnection - SocketTimeoutException - Request Timeout Response: ", e);
+                // Request Timeout Response
+                response.writeErrorResponse(writer, Response.DEFAULT_HTTP_VERSION, 408);
             } catch (SocketException e) {
-                logger.trace("handleConnection - SocketException: ", e);
-                response.writeServerErrorResponse(writer);
+                logger.trace("handleConnection - SocketException - Internal Server Error Response: ", e);
+                // Internal Server Error Response
+                response.writeErrorResponse(writer, Response.DEFAULT_HTTP_VERSION, 500);
             }
         }
     }

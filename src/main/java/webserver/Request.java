@@ -22,7 +22,6 @@ public class Request {
     private static final Logger logger = LoggerFactory.getLogger(Request.class);
     private final ServerSettings serverSettings;
     private final Socket clientSocket;
-    private final InputStream input;
     private final BufferedReader reader;
     private String requestLine;
 
@@ -38,10 +37,9 @@ public class Request {
                    InputStream input, BufferedReader reader) {
         this.serverSettings = serverSettings;
         this.clientSocket = clientSocket;
-        this.input = input;
         this.reader = reader;
         logger.trace("Request->clientSocket: {}", this.clientSocket);
-        logger.trace("Request->input: {}", this.input);
+        logger.trace("Request->input: {}", input);
     }
 
     /**
@@ -56,9 +54,8 @@ public class Request {
         requestLine = readRequestLine();
         if (requestLine != null && !this.requestLine.isEmpty()) {  // No empty requestLine
             requestHeaders = readRequestHeaders(reader);
-            if (!requestHeaders.isEmpty()) {  // No empty requestHeaders
-                return true;
-            }
+            // No empty requestHeaders
+            return !requestHeaders.isEmpty();
         }
         // Some is null
         return false;

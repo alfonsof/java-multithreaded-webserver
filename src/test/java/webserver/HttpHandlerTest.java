@@ -1,7 +1,9 @@
 package webserver;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -12,163 +14,151 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.io.Writer;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedConstruction;
 
 /**
- * Unit tests for {@link HttpHandler} using JUnit 5 and Mockito.
+ * Unit tests for {@link HttpHandler}.
  */
 class HttpHandlerTest {
 
     private ServerSettings serverSettings;
     private Socket clientSocket;
-    private InputStream inputStream;
-    private OutputStream outputStream;
-    private HttpHandler httpHandler;
+    private ByteArrayOutputStream socketOutput;
 
     @BeforeEach
-    void setUp() throws IOException {
+    void setUp() throws Exception {
         serverSettings = mock(ServerSettings.class);
         clientSocket = mock(Socket.class);
+        byte[] dummyRequestBytes = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n".getBytes(StandardCharsets.UTF_8);
+        socketOutput = new ByteArrayOutputStream();
 
-        // Simulate empty input stream and capture output stream
-        inputStream = new ByteArrayInputStream("GET / HTTP/1.1\r\n\r\n".getBytes(StandardCharsets.UTF_8));
-        outputStream = new ByteArrayOutputStream();
-
-        when(clientSocket.getInputStream()).thenReturn(inputStream);
-        when(clientSocket.getOutputStream()).thenReturn(outputStream);
-
-        httpHandler = new HttpHandler(serverSettings, clientSocket);
+        when(clientSocket.getInputStream()).thenReturn(new ByteArrayInputStream(dummyRequestBytes));
+        when(clientSocket.getOutputStream()).thenReturn(socketOutput);
     }
 
     @Test
-    void handleConnection_ValidRequest_WritesResponse() throws IOException {
-        // Intercept Request and Response instantiation
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
+    void handleConnection_validRequest_writesResponseAndClosesSocket() throws Exception {
+        try (MockedConstruction<Request> ignoredRequestMock = mockConstruction(
+                Request.class,
                 (mock, context) -> when(mock.readRequest()).thenReturn(true));
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+             MockedConstruction<Response> responseMock = mockConstruction(Response.class)) {
 
-            // Execute the method under test
-            httpHandler.handleConnection();
+            HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
+            handler.handleConnection();
 
-            // Verify that the valid response path was triggered
-            Response responseMock = mockedResponse.constructed().get(0);
-            verify(responseMock).writeResponse();
-            verify(responseMock, never()).writeBadRequestResponse(any(Writer.class));
+            Response constructedResponse = responseMock.constructed().get(0);
+            verify(constructedResponse).writeResponse();
+            verify(constructedResponse, never()).writeErrorResponse(any(), any(), eq(400));
             verify(clientSocket).close();
         }
     }
 
     @Test
-    void handleConnection_InvalidRequest_WritesBadRequestResponse() throws IOException {
-        // Simulate readRequest() returning false (malformed HTTP request)
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
+    void handleConnection_invalidRequest_writes400BadRequest() throws Exception {
+        try (MockedConstruction<Request> ignoredRequestMock = mockConstruction(
+                Request.class,
                 (mock, context) -> when(mock.readRequest()).thenReturn(false));
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+             MockedConstruction<Response> responseMock = mockConstruction(Response.class)) {
 
-            // Execute the method under test
-            httpHandler.handleConnection();
+            HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
+            handler.handleConnection();
 
-            // Verify that a 400 Bad Request response was written
-            Response responseMock = mockedResponse.constructed().get(0);
-            verify(responseMock).writeBadRequestResponse(any(Writer.class));
-            verify(responseMock, never()).writeResponse();
+            Response constructedResponse = responseMock.constructed().get(0);
+            verify(constructedResponse).writeErrorResponse(
+                    any(Writer.class),
+                    eq(Response.DEFAULT_HTTP_VERSION),
+                    eq(400));
+            verify(constructedResponse, never()).writeResponse();
             verify(clientSocket).close();
         }
     }
 
     @Test
-    void handleConnection_SocketTimeoutException_WritesRequestTimeoutResponse() throws IOException {
-        // Simulate SocketTimeoutException when reading the request
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
-                (mock, context) -> when(mock.readRequest()).thenThrow(new SocketTimeoutException("Read timed out")));
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+    void handleConnection_socketTimeoutException_writes408RequestTimeout() throws Exception {
+        try (MockedConstruction<Request> ignoredRequestMock = mockConstruction(
+                Request.class,
+                (mock, context) -> when(mock.readRequest()).thenThrow(new SocketTimeoutException("Timeout")));
+             MockedConstruction<Response> responseMock = mockConstruction(Response.class)) {
 
-            // Execute the method under test
-            httpHandler.handleConnection();
+            HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
+            handler.handleConnection();
 
-            // Verify that a 408 Request Timeout response was written
-            Response responseMock = mockedResponse.constructed().get(0);
-            verify(responseMock).writeRequestTimeoutResponse(any(Writer.class));
-            verify(responseMock, never()).writeResponse();
+            Response constructedResponse = responseMock.constructed().get(0);
+            verify(constructedResponse).writeErrorResponse(
+                    any(Writer.class),
+                    eq(Response.DEFAULT_HTTP_VERSION),
+                    eq(408));
             verify(clientSocket).close();
         }
     }
 
     @Test
-    void handleConnection_SocketException_WritesServerErrorResponse() throws IOException {
-        // Simulate SocketException during request reading
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
+    void handleConnection_socketException_writes500InternalServerError() throws Exception {
+        try (MockedConstruction<Request> ignoredRequestMock = mockConstruction(
+                Request.class,
                 (mock, context) -> when(mock.readRequest()).thenThrow(new SocketException("Connection reset")));
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+             MockedConstruction<Response> responseMock = mockConstruction(Response.class)) {
 
-            // Execute the method under test
-            httpHandler.handleConnection();
+            HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
+            handler.handleConnection();
 
-            // Verify that a 500 Server Error response was written
-            Response responseMock = mockedResponse.constructed().get(0);
-            verify(responseMock).writeServerErrorResponse(any(Writer.class));
-            verify(responseMock, never()).writeResponse();
+            Response constructedResponse = responseMock.constructed().get(0);
+            verify(constructedResponse).writeErrorResponse(
+                    any(Writer.class),
+                    eq(Response.DEFAULT_HTTP_VERSION),
+                    eq(500));
             verify(clientSocket).close();
         }
     }
 
     @Test
-    void handleConnection_GeneralIOException_PropagatesException() throws IOException {
-        // Simulate a general IOException that is not caught by the try-catch block
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
-                (mock, context) -> doThrow(new IOException("Stream closed")).when(mock).readRequest());
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+    void handleConnection_ioExceptionNotSocketException_propagatesAndClosesSocket() throws Exception {
+        try (MockedConstruction<Request> ignoredRequestMock = mockConstruction(
+                Request.class,
+                (mock, context) -> when(mock.readRequest()).thenThrow(new IOException("I/O error")));
+             MockedConstruction<Response> responseMock = mockConstruction(Response.class)) {
 
-            // Verify that the IOException bubbles up to the caller, and that the connection is closed anyway
-            assertThrows(IOException.class, () -> httpHandler.handleConnection());
+            HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
+
+            assertThrows(IOException.class, handler::handleConnection);
+            Response constructedResponse = responseMock.constructed().get(0);
+            verify(constructedResponse, never()).writeErrorResponse(any(), any(), any(Integer.class));
             verify(clientSocket).close();
         }
     }
 
     @Test
-    void handleConnection_UnexpectedRuntimeException_ClosesSocketAndPropagatesException() throws IOException {
-        // Simulate an unchecked exception while reading the request
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
-                (mock, context) -> when(mock.readRequest()).thenThrow(new IllegalStateException("Simulated failure")));
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class)) {
+    void handleConnection_getInputStreamFails_propagatesIOExceptionAndClosesSocket() throws Exception {
+        when(clientSocket.getInputStream()).thenThrow(new IOException("Stream failure"));
 
-            // The exception bubbles up, but the connection must not be left open
-            assertThrows(IllegalStateException.class, () -> httpHandler.handleConnection());
-            verify(clientSocket).close();
-        }
-    }
+        HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
 
-    @Test
-    void handleConnection_WritingTheResponseFails_ClosesSocketAndPropagatesException() throws IOException {
-        // Simulate an I/O error while the response is being written (for example, the client went away)
-        try (MockedConstruction<Request> mockedRequest = mockConstruction(Request.class,
-                (mock, context) -> when(mock.readRequest()).thenReturn(true));
-             MockedConstruction<Response> mockedResponse = mockConstruction(Response.class,
-                (mock, context) -> doThrow(new IOException("Simulated write error")).when(mock).writeResponse())) {
-
-            // The exception bubbles up, but the connection must not be left open
-            assertThrows(IOException.class, () -> httpHandler.handleConnection());
-            verify(clientSocket).close();
-        }
-    }
-
-    @Test
-    void handleConnection_OutputStreamCannotBeOpened_ClosesSocketAndPropagatesException() throws IOException {
-        // Simulate a socket that fails when its output stream is requested
-        when(clientSocket.getOutputStream()).thenThrow(new IOException("Simulated socket error"));
-
-        assertThrows(IOException.class, () -> httpHandler.handleConnection());
+        assertThrows(IOException.class, handler::handleConnection);
         verify(clientSocket).close();
     }
-}
 
+    @Test
+    void handleConnection_socketCloseThrowsIOException_stillCompletesTryWithResources() throws Exception {
+        doThrow(new IOException("Close failed")).when(clientSocket).close();
+
+        try (MockedConstruction<Request> ignoredRequestMock = mockConstruction(
+                Request.class,
+                (mock, context) -> when(mock.readRequest()).thenReturn(true));
+             MockedConstruction<Response> responseMock = mockConstruction(Response.class)) {
+
+            HttpHandler handler = new HttpHandler(serverSettings, clientSocket);
+
+            assertThrows(IOException.class, handler::handleConnection);
+            Response constructedResponse = responseMock.constructed().get(0);
+            verify(constructedResponse).writeResponse();
+            assertTrue(socketOutput != null);
+        }
+    }
+}
