@@ -176,6 +176,13 @@ doxygen Doxyfile
 ```
 Open `target/doxygen/html/index.html` in your browser.
 
+## Known limitations
+
+- No `keep-alive`: one connection per request.
+- Directory listings show file names, modification dates and sizes only, with no sorting options.
+- No `POST`, request bodies or HTTPS.
+- Hidden files are always blocked, including useful ones such as `.well-known/`.
+
 ## License
 
 This code is released under the MIT License. See LICENSE file.
