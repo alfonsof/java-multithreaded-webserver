@@ -56,7 +56,7 @@ class WebServerIT {
         testUrl = baseUrl + "/index.html";
         logger.info(testUrl);
 
-        testBadRequestUrl = baseUrl + "/nothing/index.html";
+        testBadRequestUrl = baseUrl + "/file%00.txt";
         logger.info(testBadRequestUrl);
 
         testNotFoundUrl = baseUrl + "/dir/nothing.html";
@@ -113,7 +113,6 @@ class WebServerIT {
                     try {
                         String body = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
                         logger.info(body);
-                        // En JUnit 5 el mensaje va al final
                         assertFalse(body.isEmpty(), "Response body should not be empty");
                     } catch (ParseException e) {
                         throw new IOException("Error parsing response body", e);
