@@ -80,6 +80,40 @@ Run integration tests (`WebServerIT`) with the server running:
   mvn test -Dtest=WebServerIT
   ```
 
+## Quick tests
+
+```bash
+# Normal request (200 - OK)
+curl -i http://localhost:9090/
+
+# Headers only (200 - OK)
+curl -I http://localhost:9090/
+
+# Not valid characters (400 - Bad Request)
+curl -i http://localhost:9090/file%00.txt
+
+# Path traversal attempt (403 - Forbidden)
+curl -i --path-as-is http://localhost:9090/../../etc/passwd
+
+# Missing file (404 - Not Found)
+curl -i http://localhost:9090/does-not-exist.html
+
+# Hidden file (404 - Not Found)
+curl -i http://localhost:9090/.hidden-file
+
+# Directory listing (a directory without index.html)
+curl -i http://localhost:9090/test-files/
+
+# Directory listing (a directory without index.html) redirect without trailing slash (301 - Moved Permanently) 
+curl -i http://localhost:9090/test-files
+
+# Request timeout (408): send an incomplete request and wait for socket_timeout seconds
+python -c "import socket; s = socket.create_connection(('localhost', 9090)); s.sendall(b'GET / HTTP/1.1\r\nHost: x'); print(s.recv(1024).decode())"
+
+# Not Implemented (501)
+curl -i -X POST http://localhost:9090/
+```
+
 ## Code Quality (SonarQube)
 
 The repository includes `sonar-project.properties` for static analysis with **SonarQube** and **SonarScanner CLI**.
