@@ -2,6 +2,8 @@
 
 A lightweight, multithreaded HTTP web server built from scratch in Java, featuring a custom fixed thread-pool architecture, configurable socket timeouts, HTTP status/error handling, and static file or directory serving.
 
+It is the Java counterpart of [python-multithreaded-webserver](https://github.com/alfonsof/python-multithreaded-webserver)
+
 ## Key Features
 
 * **Custom Thread-Pooling Architecture:** Manages concurrent client connections via a fixed thread pool (`ThreadPooledWebServer` and `HttpWorker`).
