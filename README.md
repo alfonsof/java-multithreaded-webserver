@@ -26,8 +26,18 @@ Customize the server via `webserver.properties`:
 
 ## Requirements
 
-* **Java** (JDK)
-* **Apache Maven 3**
+Before building and running the project, make sure you have the following installed:
+
+- **Java (JDK) 21 or later** — required to compile and run the server
+- **Apache Maven 3.x** — required for dependency management, build, and testing
+- **Optional:** SonarQube / SonarScanner CLI — for static code analysis and coverage repo
+
+You can verify your local setup with:
+
+```bash
+java -version
+mvn -version
+```
 
 ## Libraries
 
