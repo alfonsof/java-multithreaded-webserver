@@ -138,7 +138,7 @@ The repository includes `sonar-project.properties` for static analysis with **So
 Ensure the properties match your local SonarQube instance and compiled paths:
 
 ```properties
-sonar.projectKey=com.alfonsof.webserver:java-multithreaded-webserver
+sonar.projectKey=io.github.alfonsof:java-multithreaded-webserver
 sonar.projectName=Java Multithreaded Webserver
 sonar.projectVersion=1.1.2
 
