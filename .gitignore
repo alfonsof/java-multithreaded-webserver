@@ -1,29 +1,18 @@
-# Compiled class file
-*.class
+# Build & coverage
+target/
+!.mvn/wrapper/maven-wrapper.jar
+.kotlin
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
 
-# Log file
+# JVM crash & diagnostic logs
+hs_err_pid*
+replay_pid*
 *.log
 
-# Maven
-log/
-target/
-
-# Intellij
-.idea/
-*.iml
-*.iws
-target/
-out/
-
-# Eclipse
-.classpath
-.project
-.settings/
-
-# Visual Studio Code
-.vscode/
-
-# Package Files #
+# Compiled & packaged artifacts
+*.class
 *.jar
 *.war
 *.ear
@@ -32,18 +21,47 @@ out/
 *.tar.gz
 *.rar
 
-# Mac
+# Local env & secrets
+.env
+.env.*
+!.env.example
+
+# Sonar / static analysis
+.scannerwork/
+.sonar/
+
+# Dependencies (if vendored)
+lib/
+
+### IntelliJ IDEA ###
+.idea/
+!*.iml
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+# OS files
 .DS_Store
 ._*
 .bash_profile
-
-# System files
 Thumbs.db
 *.epub
-
-# Sonar scanner
-.scannerwork
-.sonar
-
-# Libs
-lib/
