@@ -155,21 +155,33 @@ sonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
 
 ### 2. Run Analysis
 
-1. Compile the project, execute test and generates `target/site/jacoco/jacoco.xml`, so SonarScanner can inspect the bytecode:
-   ```bash
-   mvn clean test
-   ```
-2. Run **SonarScanner CLI** pointing to your SonarQube server (`http://localhost:9000` by default) with your generated project token:
-   ```bash
-   sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
-   ```
+  Execute:
 
-   On Windows
-   ```bash
-   sonar-scanner "-Dsonar.host.url=http://localhost:9000" "-Dsonar.token=<YOUR_SONAR_TOKEN>"
-   ```
+     ```bash
+     mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=java-multithreaded-webserver -Dsonar.projectName='java-multithreaded-webserver' -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
+      ```
+    
+  or if you have sonar-scanner installed in your PATH and configured to align with the server:
+    
+  1. Compile the project, execute test and generates `target/site/jacoco/jacoco.xml`, so SonarScanner can inspect the bytecode:
 
-3. View the analysis report at `http://localhost:9000`.
+     ```bash
+     mvn clean test
+     ```
+
+  2. Run **SonarScanner CLI** pointing to your SonarQube server (`http://localhost:9000` by default) with your generated project token:
+
+     ```bash
+     sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
+     ```
+
+   
+     On Windows
+     ```bash
+     sonar-scanner "-Dsonar.host.url=http://localhost:9000" "-Dsonar.token=<YOUR_SONAR_TOKEN>"
+     ```
+
+View the analysis report at `http://localhost:9000`.
 
 ## Documentation
 
