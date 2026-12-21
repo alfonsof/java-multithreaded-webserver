@@ -174,7 +174,6 @@ sonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
      ```bash
      sonar-scanner -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
      ```
-
    
      On Windows
      ```bash
