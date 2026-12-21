@@ -161,7 +161,7 @@ sonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
      mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=java-multithreaded-webserver -Dsonar.projectName='java-multithreaded-webserver' -Dsonar.host.url=http://localhost:9000 -Dsonar.token=<YOUR_SONAR_TOKEN>
       ```
     
-  or if you have sonar-scanner installed in your PATH and configured to align with the server:
+  or if you have **SonarScanner CLI** installed in your PATH and configured to align with the server:
     
   1. Compile the project, execute test and generates `target/site/jacoco/jacoco.xml`, so SonarScanner can inspect the bytecode:
 
@@ -181,6 +181,7 @@ sonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
      sonar-scanner "-Dsonar.host.url=http://localhost:9000" "-Dsonar.token=<YOUR_SONAR_TOKEN>"
      ```
 
+### 3. View Analysis
 View the analysis report at `http://localhost:9000`.
 
 ## Documentation
